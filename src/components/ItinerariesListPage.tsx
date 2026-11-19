@@ -43,7 +43,7 @@ function itineraryDetailFields(i: Itinerary): DetailField[] {
     },
     { label: 'Section', value: i.sektion },
     { label: 'Dates', value: dates },
-    { label: 'Submission via', value: i.submissionVia },
+    { label: 'Status Info', value: i.statusInfo },
     { label: 'Screening fee', value: i.screeningFee ? `€${i.screeningFee}` : '' },
     { label: 'Record date', value: i.datum ? formatDate(i.datum) : '' },
     { label: 'ID', value: <span className="font-mono text-xs text-muted-foreground">{i.id}</span> },
@@ -62,7 +62,7 @@ const EXPORT_COLUMNS: ExportColumn<Itinerary>[] = [
   { header: 'To', value: (i) => formatDate(i.bis) },
   { header: 'Status', value: (i) => i.statusExtern },
   { header: 'Section', value: (i) => i.sektion },
-  { header: 'Submission via', value: (i) => i.submissionVia },
+  { header: 'Status Info', value: (i) => i.statusInfo },
   { header: 'Premiere Intl', value: (i) => (i.premiereIntl ? 'yes' : '') },
   { header: 'Premiere Local', value: (i) => (i.premiereLocal ? 'yes' : '') },
 ]

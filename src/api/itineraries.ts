@@ -44,7 +44,7 @@ export interface NewItineraryBody {
   von?: string
   bis?: string
   sektion?: string
-  submissionVia?: string
+  statusInfo?: string
   screeningFee?: string
   notesPublic?: string
   notesInternal?: string

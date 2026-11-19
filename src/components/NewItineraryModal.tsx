@@ -87,7 +87,7 @@ export function NewItineraryModal({ onClose }: { onClose: () => void }) {
   const [von, setVon] = useState('')
   const [bis, setBis] = useState('')
   const [sektion, setSektion] = useState('')
-  const [submissionVia, setSubmissionVia] = useState('')
+  const [statusInfo, setStatusInfo] = useState('')
   const [screeningFee, setScreeningFee] = useState('')
   const [notesPublic, setNotesPublic] = useState('')
   const [notesInternal, setNotesInternal] = useState('')
@@ -110,7 +110,7 @@ export function NewItineraryModal({ onClose }: { onClose: () => void }) {
         von: von || undefined,
         bis: bis || undefined,
         sektion: sektion || undefined,
-        submissionVia: submissionVia || undefined,
+        statusInfo: statusInfo || undefined,
         screeningFee: screeningFee || undefined,
         notesPublic: notesPublic || undefined,
         notesInternal: notesInternal || undefined,
@@ -188,8 +188,8 @@ export function NewItineraryModal({ onClose }: { onClose: () => void }) {
               <input value={sektion} onChange={(e) => setSektion(e.target.value)} className="w-full rounded-lg border border-border px-2 py-2 text-sm" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Submission via</label>
-              <input value={submissionVia} onChange={(e) => setSubmissionVia(e.target.value)} className="w-full rounded-lg border border-border px-2 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Status Info</label>
+              <input value={statusInfo} onChange={(e) => setStatusInfo(e.target.value)} className="w-full rounded-lg border border-border px-2 py-2 text-sm" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Screening fee</label>

@@ -15,7 +15,7 @@ export interface Itinerary {
   bis: string
   datum?: string
   sektion?: string
-  submissionVia?: string
+  statusInfo?: string
   screeningFee?: string
   notesPublic?: string
   notesInternal?: string
