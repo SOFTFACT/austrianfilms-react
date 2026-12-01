@@ -33,7 +33,7 @@ export function FestivalDetailPage() {
         <div className="grid gap-6 md:grid-cols-[260px_1fr]">
           <div className="space-y-4">
             <div className="rounded-lg border border-border bg-card p-4">
-              <Flag code={f.countryCode} className="mb-2 h-6 w-9 rounded-sm border border-border object-cover" />
+              <Flag code={f.countryCode} className="mb-2 h-6 w-9 rounded-[1px] border border-border object-cover" />
               <dl>
                 <Field label="City" value={f.ort} />
                 <Field label="Country" value={f.land || f.countryCode} />

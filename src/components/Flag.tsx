@@ -13,7 +13,7 @@ export function Flag({ code, className }: { code?: string; className?: string })
       alt={code}
       title={code}
       loading="lazy"
-      className={className ?? 'h-4 w-6 shrink-0 rounded-sm object-cover ring-1 ring-border'}
+      className={className ?? 'h-4 w-6 shrink-0 rounded-[1px] object-cover ring-1 ring-border'}
       onError={(e) => {
         ;(e.currentTarget as HTMLImageElement).style.visibility = 'hidden'
       }}
