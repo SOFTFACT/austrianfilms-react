@@ -40,6 +40,58 @@ export interface Film {
   produktionDisplay?: string
   /** Every company linked to the film, in role order (film_contact_rel → Party). */
   productionCompanies?: FilmCompany[]
+  // The Film tab of the 4D mask (FMFilmsController._filmTabFields). Dates are "YYYY-MM-DD" or "".
+  germanTitle?: string
+  /** Address of the film on the old AF website ("Web AF"). */
+  linkAfc?: string
+  colour?: string
+  firstFeatureFilm?: boolean
+  obsolete?: boolean
+  minorityProduction?: boolean
+  withAustrianDirector?: boolean
+  /** Radio group of the mask, see AF_STATUS. */
+  afStatus?: number
+  afStatusProject?: boolean
+  afStatusProjectDate?: string
+  afStatusProjectInfo?: string
+  afStatusComingDate?: string
+  /** Info of "Pending". */
+  erstgesprach?: string
+  afStatusBasicServiceDate?: string
+  afStatusBasicServiceInfo?: string
+  afStatusYesDate?: string
+  afStatusYesInfo?: string
+  /** "WS" next to Full Service: booking by the world sales. */
+  afStatusYesBookingByWorldsales?: boolean
+  afStatusBasicServiceOutDate?: string
+  afStatusBasicServiceOutInfo?: string
+  afStatusOutDate?: string
+  /** Info of "Full Service Out". */
+  abschied?: string
+  afStatusNoDate?: string
+  afStatusNoInfo?: string
+  premiereIntDate?: string
+  /** Int. Premiere as text. */
+  urauffuhrung?: string
+  premiereATDate?: string
+  /** AT Festival Premiere as text. */
+  premiereO?: string
+  /** AT Theatrical Release Info. */
+  kinostartONew?: string
+  worldSalesVisibleFrom?: string
+  worldSalesVisibleTo?: string
+  audience_ORF?: number
+  audience_Cinema_AT?: number
+  /** "Screeners" of the mask. */
+  vhsArchivNummer?: number
+  supportedBy_OEFI?: boolean
+  supportedBy_FFW?: boolean
+  supportedBy_BM?: boolean
+  supportedBy_OEFI_Plus?: boolean
+  supportedBy_TalentLab?: boolean
+  supportedBy_ORF?: boolean
+  /** Computed from the director credits: 1 M, 2 F, 3 D, 4 mixed, 0 none. Read-only. */
+  directorGenderStatistic?: number
   // The Web tab of the 4D mask (read-only here so far).
   /** 'hidden' | 'public' (cs.WebStatus). */
   webStatusCode?: string
@@ -196,3 +248,36 @@ export const FILM_GENRES: { value: '1' | '2' | '3'; label: string }[] = [
   { value: '2', label: 'Documentary' },
   { value: '3', label: 'Hybrid' },
 ]
+
+/**
+ * The AF status rows of the 4D mask in its order: the value of the radio
+ * group (FILM_Form, afStatus_radioGroup) with the date and info field of the
+ * row. "Project" is a check box of its own above them.
+ */
+export const AF_STATUS: { value: number; label: string; date: FilmDateKey; info: FilmTextKey }[] = [
+  { value: 2, label: 'Pending', date: 'afStatusComingDate', info: 'erstgesprach' },
+  { value: 64, label: 'Basic Service', date: 'afStatusBasicServiceDate', info: 'afStatusBasicServiceInfo' },
+  { value: 4, label: 'Full Service', date: 'afStatusYesDate', info: 'afStatusYesInfo' },
+  { value: 128, label: 'Basic Service Out', date: 'afStatusBasicServiceOutDate', info: 'afStatusBasicServiceOutInfo' },
+  { value: 16, label: 'Full Service Out', date: 'afStatusOutDate', info: 'abschied' },
+  { value: 32, label: 'No', date: 'afStatusNoDate', info: 'afStatusNoInfo' },
+]
+
+/** The fields of the Film tab by type, as FMFilmsController._filmTabFields lists them (plus colour). */
+export const FILM_TEXT_KEYS = [
+  'germanTitle', 'linkAfc', 'colour', 'afStatusProjectInfo', 'erstgesprach', 'afStatusBasicServiceInfo', 'afStatusYesInfo',
+  'afStatusBasicServiceOutInfo', 'abschied', 'afStatusNoInfo', 'urauffuhrung', 'premiereO', 'kinostartONew',
+] as const
+export const FILM_DATE_KEYS = [
+  'afStatusProjectDate', 'afStatusComingDate', 'afStatusBasicServiceDate', 'afStatusYesDate', 'afStatusBasicServiceOutDate',
+  'afStatusOutDate', 'afStatusNoDate', 'premiereIntDate', 'premiereATDate', 'worldSalesVisibleFrom', 'worldSalesVisibleTo',
+] as const
+export const FILM_NUMBER_KEYS = ['audience_ORF', 'audience_Cinema_AT', 'vhsArchivNummer'] as const
+export const FILM_FLAG_KEYS = [
+  'firstFeatureFilm', 'obsolete', 'minorityProduction', 'withAustrianDirector', 'afStatusProject', 'afStatusYesBookingByWorldsales',
+  'supportedBy_OEFI', 'supportedBy_FFW', 'supportedBy_BM', 'supportedBy_OEFI_Plus', 'supportedBy_TalentLab', 'supportedBy_ORF',
+] as const
+export type FilmTextKey = (typeof FILM_TEXT_KEYS)[number]
+export type FilmDateKey = (typeof FILM_DATE_KEYS)[number]
+export type FilmNumberKey = (typeof FILM_NUMBER_KEYS)[number]
+export type FilmFlagKey = (typeof FILM_FLAG_KEYS)[number]

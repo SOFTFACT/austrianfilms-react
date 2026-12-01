@@ -3,53 +3,14 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2, Pencil, Trash2, X, Check } from 'lucide-react'
 import { useFilm } from '../hooks/useFilms'
-import { useFilmForm, type FilmFormState } from '../hooks/useFilmForm'
+import { initState, initTabState, useFilmForm } from '../hooks/useFilmForm'
 import { deleteFilm } from '../api/films'
-import { FILM_GENRES, type Film } from '../types/film'
-import { FilmCompaniesSection, FilmCreditsSection } from './FilmPeople'
+import type { Film } from '../types/film'
+import { FilmFilmTab } from './FilmFilmTab'
 import { FilmFestivalsTab, FilmMaterialTab, FilmWebTab } from './FilmTabs'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { BackLink } from './BackLink'
 import type { ApiError } from '@softfact/api4d-react'
-
-function Field({ label, value }: { label: string; value: ReactNode }) {
-  if (value === undefined || value === null || value === '') return null
-  return (
-    <div className="border-b border-border py-2">
-      <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-sm text-foreground">{value}</dd>
-    </div>
-  )
-}
-
-/** Labeled input for the in-place edit layout. */
-function EditField({
-  label,
-  value,
-  onChange,
-  type = 'text',
-  required,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  type?: string
-  required?: boolean
-}) {
-  return (
-    <div className="py-2">
-      <label className="mb-1 block text-xs uppercase tracking-wide text-muted-foreground">
-        {label} {required && <span className="text-destructive">*</span>}
-      </label>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-border px-2 py-1.5 text-sm outline-none focus:border-ring"
-      />
-    </div>
-  )
-}
 
 /** The tabs of the 4D film mask (FM_Filme) without its "Legacy" tab. */
 const FILM_TABS = ['Film', 'Web', 'Material', 'Festivals'] as const
@@ -85,17 +46,14 @@ function FilmTabFrame({ film, tab, onTab, filmTab }: { film: Film; tab: FilmTab;
 }
 
 /**
- * Editable variant of the detail page. Mounted only once `film` is loaded and
- * edit mode is on, so useFilmForm captures the real values on mount. Mirrors
- * the view layout (poster left, sections right) with inputs in place.
+ * The film in edit mode. Mounted only once `film` is loaded and edit mode is
+ * on, so useFilmForm captures the real values on mount.
  */
 function FilmEditView({ film, onDone, tab, onTab }: { film: Film; onDone: () => void; tab: FilmTab; onTab: (t: FilmTab) => void }) {
-  const { form, set, submit, saving, error } = useFilmForm(film, onDone)
-  const f = (k: keyof FilmFormState) => (v: string) => set(k, v)
+  const f = useFilmForm(film, onDone)
 
   return (
     <>
-      {/* Action bar */}
       {/* Deliberate literal amber: an "unsaved edit" warning, not a themed surface. */}
       <div className="mb-4 flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 dark:border-amber-900 dark:bg-amber-950/40">
         <span className="text-sm font-medium text-amber-800 dark:text-amber-200">Editing film</span>
@@ -104,86 +62,64 @@ function FilmEditView({ film, onDone, tab, onTab }: { film: Film; onDone: () => 
             Cancel
           </button>
           <button
-            onClick={submit}
-            disabled={saving}
+            onClick={f.submit}
+            disabled={f.saving}
             className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            {f.saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             Save
           </button>
         </div>
       </div>
+      {f.error && <div className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{f.error}</div>}
 
       <FilmTabFrame
         film={film}
         tab={tab}
         onTab={onTab}
         filmTab={
-          <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-            {/* Left: poster (read-only) + quick info inputs */}
-            <div className="space-y-4">
-              {film.imageUrl ? (
-                <img src={film.imageUrl} alt={film.titel} className="w-full rounded-lg border border-border object-cover" />
-              ) : (
-                <div className="flex aspect-[2/3] items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
-                  No image
-                </div>
-              )}
-              <div className="rounded-lg border border-border bg-card p-4">
-                <EditField label="Production year" value={form.produktionsjahr} onChange={f('produktionsjahr')} type="number" required />
-                <EditField label="Duration (min)" value={form.runningTime} onChange={f('runningTime')} type="number" />
-              </div>
-            </div>
-
-            {/* Right: titles + sections */}
-            <div>
-              <EditField label="Title" value={form.titel} onChange={f('titel')} required />
-              <EditField label="English title" value={form.englischerTitel} onChange={f('englischerTitel')} />
-
-              <div className="mt-4 rounded-lg border border-border bg-card p-4">
-                <div className="py-2">
-                  <label className="mb-1 block text-xs uppercase tracking-wide text-muted-foreground">Genre</label>
-                  <select
-                    value={form.genre}
-                    onChange={(e) => set('genre', e.target.value)}
-                    className="w-full rounded-lg border border-border px-2 py-1.5 text-sm"
-                  >
-                    <option value="">—</option>
-                    {FILM_GENRES.map((g) => (
-                      <option key={g.value} value={g.value}>
-                        {g.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <EditField label="Film genre" value={form.filmgenre} onChange={f('filmgenre')} />
-              </div>
-
-              <div className="mt-4 rounded-lg border border-border bg-card p-4">
-                <EditField label="Website" value={form.filmwebsite} onChange={f('filmwebsite')} type="url" />
-                <div className="py-2">
-                  <label className="mb-1 block text-xs uppercase tracking-wide text-muted-foreground">Notes</label>
-                  <textarea
-                    value={form.bemerkung}
-                    onChange={(e) => set('bemerkung', e.target.value)}
-                    rows={3}
-                    className="w-full rounded-lg border border-border px-2 py-1.5 text-sm outline-none focus:border-ring"
-                  />
-                </div>
-              </div>
-
-              {/* Credits and companies are separate rows, written on each click — not
-              fields of this form. Until Cancel can undo them, say so plainly. */}
-              <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-                Credits and companies are saved immediately – Cancel does not undo them.
-              </div>
-              <FilmCreditsSection filmId={film.id} editable />
-              <FilmCompaniesSection film={film} editable />
-            </div>
-          </div>
+          <FilmFilmTab
+            film={film}
+            edit
+            form={f.form}
+            tab={f.tab}
+            set={f.set}
+            setValue={f.setValue}
+            setFlag={f.setFlag}
+            setAfStatus={f.setAfStatus}
+          />
         }
       />
-      {error && <div className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>}
+    </>
+  )
+}
+
+const noop = () => {}
+
+/** The film in view mode: the same Film tab, its values as text. */
+function FilmReadView({ film, tab, onTab }: { film: Film; tab: FilmTab; onTab: (t: FilmTab) => void }) {
+  return (
+    <>
+      <h1 className="text-xl font-semibold text-foreground">{film.titel || '—'}</h1>
+      {film.englischerTitel && <p className="text-sm text-muted-foreground">{film.englischerTitel}</p>}
+      <div className="mt-3" />
+      <FilmTabFrame
+        film={film}
+        tab={tab}
+        onTab={onTab}
+        filmTab={
+          <FilmFilmTab
+            film={film}
+            edit={false}
+            form={initState(film)}
+            tab={initTabState(film)}
+            set={noop}
+            setValue={noop}
+            setFlag={noop}
+            setAfStatus={noop}
+          />
+        }
+      />
     </>
   )
 }
@@ -246,75 +182,7 @@ export function FilmDetailPage() {
       ) : editMode ? (
         <FilmEditView film={film} onDone={() => setEditMode(false)} tab={tab} onTab={setTab} />
       ) : (
-        <>
-          <h1 className="text-xl font-semibold text-foreground">{film.titel || '—'}</h1>
-          {film.englischerTitel && <p className="text-sm text-muted-foreground">{film.englischerTitel}</p>}
-          <div className="mt-3" />
-          <FilmTabFrame
-            film={film}
-            tab={tab}
-            onTab={setTab}
-            filmTab={
-              <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-                {/* Left: poster + quick info */}
-                <div className="space-y-4">
-                  {film.imageUrl ? (
-                    <img src={film.imageUrl} alt={film.titel} className="w-full rounded-lg border border-border object-cover" />
-                  ) : (
-                    <div className="flex aspect-[2/3] items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
-                      No image
-                    </div>
-                  )}
-                  <div className="rounded-lg border border-border bg-card p-4">
-                    <dl>
-                      <Field label="Production year" value={film.produktionsjahr || ''} />
-                      <Field label="Duration" value={film.runningTime ? `${film.runningTime} min` : ''} />
-                    </dl>
-                  </div>
-                </div>
-
-                {/* Right: title + sections */}
-                <div>
-                  {(film.genreText || film.filmgenre) && (
-                    <div className="rounded-lg border border-border bg-card p-4">
-                      <dl>
-                        <Field label="Genre" value={[film.genreText, film.filmgenre].filter(Boolean).join(' · ')} />
-                      </dl>
-                    </div>
-                  )}
-
-                  <FilmCreditsSection filmId={film.id} editable={false} />
-                  <FilmCompaniesSection film={film} editable={false} />
-
-                  {(film.bemerkung || film.filmwebsite) && (
-                    <div className="mt-4 rounded-lg border border-border bg-card p-4">
-                      <dl>
-                        <Field label="Notes" value={film.bemerkung} />
-                        <Field
-                          label="Website"
-                          value={
-                            film.filmwebsite ? (
-                              <a
-                                href={film.filmwebsite.startsWith('http') ? film.filmwebsite : `https://${film.filmwebsite}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-blue-600 hover:underline dark:text-blue-400"
-                              >
-                                {film.filmwebsite}
-                              </a>
-                            ) : (
-                              ''
-                            )
-                          }
-                        />
-                      </dl>
-                    </div>
-                  )}
-                </div>
-              </div>
-            }
-          />
-        </>
+        <FilmReadView film={film} tab={tab} onTab={setTab} />
       )}
 
       {showDelete && film && (

@@ -66,7 +66,7 @@ test('the tab stays when editing starts and ends; the removed fields are gone', 
 
   await page.getByRole('tab', { name: 'Film', exact: true }).click()
   // Control: the form is there ...
-  await expect(page.getByText('Production year')).toBeVisible()
+  await expect(page.getByLabel('Original title')).toBeVisible()
   // ... and the fields that have no place in the 4D mask are not.
   for (const label of ['Category', 'Format', 'Supervision', 'Original language']) {
     await expect(page.getByText(label, { exact: true })).toHaveCount(0)
@@ -89,4 +89,31 @@ test('the film list offers neither Contact nor Category', async ({ page }) => {
   await expect(detail.getByText('Production', { exact: true })).toBeVisible()
   await expect(detail.getByText('Category', { exact: true })).toHaveCount(0)
   await expect(detail.getByText('Contact', { exact: true })).toHaveCount(0)
+})
+
+test('the Film tab follows the 4D mask: titles, genre, AF status rows, premieres, supported', async ({ page }) => {
+  await openFilmWithItinerary(page)
+  for (const block of ['Genre', 'Links', 'AF Status', 'Premieres and release', 'Supported']) {
+    await expect(page.getByRole('heading', { name: block, exact: true })).toBeVisible()
+  }
+  // The status rows of the mask, in its order; nothing can be changed while viewing.
+  const status = page.getByRole('radiogroup', { name: 'AF status' })
+  expect(await status.getByRole('radio').count()).toBe(6)
+  expect((await status.locator('label').allTextContents()).filter((t) => t !== 'WS')).toEqual([
+    'Pending',
+    'Basic Service',
+    'Full Service',
+    'Basic Service Out',
+    'Full Service Out',
+    'No',
+  ])
+  await expect(status.getByRole('radio').first()).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Edit' }).click()
+  // Editing: the same rows as inputs, plus "No status" to take a status back.
+  await expect(status.getByRole('radio')).toHaveCount(7)
+  await expect(status.getByRole('radio').first()).toBeEnabled()
+  await expect(page.getByLabel('German title')).toBeVisible()
+  await expect(page.getByLabel('Full Service date')).toHaveAttribute('type', 'date')
+  await page.getByRole('button', { name: 'Cancel' }).click()
 })

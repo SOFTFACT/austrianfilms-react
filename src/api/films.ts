@@ -50,6 +50,10 @@ export interface FilmWriteBody {
   runningTime?: number | null
   filmwebsite?: string
   bemerkung?: string
+  /** Radio group of the mask: 0, 2, 4, 16, 32, 64 or 128 (AF_STATUS). */
+  afStatus?: number
+  /** The other fields of the Film tab: texts, dates ("YYYY-MM-DD", "" clears), numbers and flags. */
+  [key: string]: string | number | boolean | null | undefined
 }
 
 /** API envelope returned by the create/update endpoints. */

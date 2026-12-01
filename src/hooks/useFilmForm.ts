@@ -1,7 +1,17 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { createFilm, updateFilm, type FilmWriteBody } from '../api/films'
-import type { Film } from '../types/film'
+import {
+  FILM_DATE_KEYS,
+  FILM_FLAG_KEYS,
+  FILM_NUMBER_KEYS,
+  FILM_TEXT_KEYS,
+  type Film,
+  type FilmDateKey,
+  type FilmFlagKey,
+  type FilmNumberKey,
+  type FilmTextKey,
+} from '../types/film'
 import type { ApiError } from '@softfact/api4d-react'
 
 /**
@@ -20,7 +30,28 @@ export interface FilmFormState {
   bemerkung: string
 }
 
-function initState(film?: Film): FilmFormState {
+/**
+ * The further fields of the Film tab (4D mask FM_Filme): texts, dates and
+ * numbers as input strings, the check boxes as flags, the AF status as the
+ * value of its radio group. Edited on the film page only - New film does not
+ * send them.
+ */
+export interface FilmTabState {
+  values: Record<FilmTextKey | FilmDateKey | FilmNumberKey, string>
+  flags: Record<FilmFlagKey, boolean>
+  afStatus: number
+}
+
+export function initTabState(film?: Film): FilmTabState {
+  const values = {} as FilmTabState['values']
+  for (const k of [...FILM_TEXT_KEYS, ...FILM_DATE_KEYS]) values[k] = film?.[k] ?? ''
+  for (const k of FILM_NUMBER_KEYS) values[k] = film?.[k] ? String(film[k]) : ''
+  const flags = {} as FilmTabState['flags']
+  for (const k of FILM_FLAG_KEYS) flags[k] = film?.[k] === true
+  return { values, flags, afStatus: film?.afStatus ?? 0 }
+}
+
+export function initState(film?: Film): FilmFormState {
   return {
     titel: film?.titel ?? '',
     englischerTitel: film?.englischerTitel ?? '',
@@ -43,12 +74,16 @@ function initState(film?: Film): FilmFormState {
 export function useFilmForm(film: Film | undefined, onSaved: () => void) {
   const qc = useQueryClient()
   const [form, setForm] = useState<FilmFormState>(() => initState(film))
+  const [tab, setTab] = useState<FilmTabState>(() => initTabState(film))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   function set<K extends keyof FilmFormState>(key: K, value: string) {
     setForm((f) => ({ ...f, [key]: value }))
   }
+  const setValue = (key: keyof FilmTabState['values'], value: string) => setTab((t) => ({ ...t, values: { ...t.values, [key]: value } }))
+  const setFlag = (key: FilmFlagKey, value: boolean) => setTab((t) => ({ ...t, flags: { ...t.flags, [key]: value } }))
+  const setAfStatus = (value: number) => setTab((t) => ({ ...t, afStatus: value }))
 
   async function submit() {
     if (!form.titel.trim()) {
@@ -65,18 +100,35 @@ export function useFilmForm(film: Film | undefined, onSaved: () => void) {
       setError('Running time must be whole minutes between 1 and 999.')
       return
     }
+    const numbers: Partial<Record<FilmNumberKey, number>> = {}
+    for (const k of FILM_NUMBER_KEYS) {
+      const n = tab.values[k].trim() ? Number(tab.values[k]) : 0
+      if (!Number.isInteger(n) || n < 0) {
+        setError('Audience figures and the screener number must be whole numbers.')
+        return
+      }
+      numbers[k] = n
+    }
     setError(null)
     setSaving(true)
     try {
+      // An existing film sends every field as it stands, so an emptied field
+      // is emptied on the server too; a new film sends only what was filled in.
+      const text = (v: string) => (film ? v : v || undefined)
       const body: FilmWriteBody = {
         titel: form.titel.trim(),
         produktionsjahr: year,
-        englischerTitel: form.englischerTitel || undefined,
+        englischerTitel: text(form.englischerTitel),
         genre: form.genre ? Number(form.genre) : undefined,
-        filmgenre: form.filmgenre || undefined,
+        filmgenre: text(form.filmgenre),
         runningTime: minutes,
-        filmwebsite: form.filmwebsite || undefined,
-        bemerkung: form.bemerkung || undefined,
+        filmwebsite: text(form.filmwebsite),
+        bemerkung: text(form.bemerkung),
+      }
+      if (film) {
+        for (const k of [...FILM_TEXT_KEYS, ...FILM_DATE_KEYS]) body[k] = tab.values[k]
+        Object.assign(body, numbers, tab.flags)
+        body.afStatus = tab.afStatus
       }
       if (film) {
         await updateFilm(film.id, body)
@@ -93,5 +145,5 @@ export function useFilmForm(film: Film | undefined, onSaved: () => void) {
     }
   }
 
-  return { form, set, submit, saving, error }
+  return { form, set, tab, setValue, setFlag, setAfStatus, submit, saving, error }
 }
