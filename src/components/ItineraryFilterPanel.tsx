@@ -48,7 +48,7 @@ export function ItineraryFilterPanel({
               key={status}
               active={selectedStatuses.includes(status)}
               onClick={() => toggleStatus(status)}
-              activeClassName={`${itineraryStatusClasses(status)} ring-2 ring-inset ring-ring/25`}
+              activeClassName={`${itineraryStatusClasses(status)} ring-2 ring-inset ring-current`}
             >
               {status}
             </FilterChip>

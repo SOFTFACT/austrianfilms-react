@@ -56,16 +56,20 @@ export interface ItineraryBoxFilters {
   premiereLocal: boolean
 }
 
+/** The pick list of 4D, in its order (AF_StatusExternValues) - the API accepts exactly these. */
 export const ITINERARY_STATUSES = [
   'Submitted',
-  'Confirmed',
-  'Rejected',
-  'Invited',
-  'Accepted',
   'Proposed',
+  'Confirmed',
   'Not Selected',
-  'Withdrawn',
-  'Cancelled',
+  'Requested',
+  'Invited',
+  'Invitation Refused',
+  'Booked',
+  'Accepted',
+  'Market Screening',
+  'No Answer',
+  'Pitched',
 ]
 
 export const EMPTY_ITINERARY_BOX_FILTERS: ItineraryBoxFilters = {
@@ -78,27 +82,36 @@ export const EMPTY_ITINERARY_BOX_FILTERS: ItineraryBoxFilters = {
   premiereLocal: false,
 }
 
-/** Status -> Tailwind badge classes.
- *  Deliberate literal hues: these encode a status (go / pending / stop), so
- *  they must NOT collapse onto the neutral theme tokens. Dark variants are
- *  spelled out because a literal colour cannot follow the `.dark` token flip.
- *  Neutral states do use tokens — there the theme surface is the right answer. */
+/** Status -> Tailwind classes, the palette of the 4D lists (AF_StatusExternStyle,
+ *  by the designer, confirmed by the editors on 2026-09-16). The colour is the
+ *  text colour; Confirmed alone carries a background, because it marks the
+ *  participation that actually happened and has to stand out from the many
+ *  Proposed / Submitted rows around it. The hues are the same in dark mode, as
+ *  in 4D. "No Answer" and every unmapped value (e.g. "No Interest") stay in the
+ *  plain text colour on purpose. Change a colour in 4D and here together. */
 export function itineraryStatusClasses(status: string): string {
   switch (status) {
     case 'Confirmed':
+      return 'bg-[#94BB86] text-white'
+    case 'Booked':
     case 'Accepted':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-    case 'Invited':
+      return 'text-[#94BB86]'
     case 'Submitted':
+      return 'text-[#6F82D8]'
     case 'Proposed':
-      return 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
-    case 'Rejected':
+    case 'Requested':
+      return 'text-[#99BDF5]'
+    case 'Pitched':
+      return 'text-[#A76DD9]'
+    case 'Invited':
+      return 'text-[#DFAF2B]'
+    case 'Invitation Refused':
+      return 'text-[#8C7D6B]'
+    case 'Market Screening':
+      return 'text-[#B5A490]'
     case 'Not Selected':
-      return 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-    case 'Withdrawn':
-    case 'Cancelled':
-      return 'bg-accent text-muted-foreground'
+      return 'text-[#BABABA]'
     default:
-      return 'bg-muted text-muted-foreground'
+      return 'text-foreground'
   }
 }
