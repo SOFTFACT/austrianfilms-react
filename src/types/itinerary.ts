@@ -21,6 +21,7 @@ export interface Itinerary {
   notesInternal?: string
   premiereIntl?: boolean
   premiereLocal?: boolean
+  premiereWorld?: boolean
   countryCode?: string
   // The columns of the 4D list (Itinerary_LISTBOX_es), same texts as there.
   /** FM_festivals.firmaEngl - what the 4D lists show as "City". */

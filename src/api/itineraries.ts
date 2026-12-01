@@ -57,3 +57,20 @@ export function createItinerary(body: NewItineraryBody): Promise<{ success: bool
     body: JSON.stringify(body),
   })
 }
+
+/** The fields of one itinerary row that the Festivals tab of a film changes. */
+export interface ItineraryPatch {
+  statusExtern?: string
+  sektion?: string
+  premiereWorld?: boolean
+  premiereIntl?: boolean
+  premiereLocal?: boolean
+}
+
+export function patchItinerary(id: string, body: ItineraryPatch): Promise<unknown> {
+  return apiFetch(`/itineraries/${id}`, { method: 'PATCH', body: JSON.stringify(body) })
+}
+
+export function deleteItinerary(id: string): Promise<unknown> {
+  return apiFetch(`/itineraries/${id}`, { method: 'DELETE' })
+}

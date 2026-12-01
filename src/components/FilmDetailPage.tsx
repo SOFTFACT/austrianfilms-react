@@ -28,6 +28,7 @@ function FilmTabFrame({
   filmTab,
   webTab,
   materialTab,
+  edit,
 }: {
   film: Film
   tab: FilmTab
@@ -35,6 +36,8 @@ function FilmTabFrame({
   filmTab: ReactNode
   webTab: ReactNode
   materialTab: ReactNode
+  /** Whether the tabs that save on their own (Festivals) show their controls. */
+  edit: boolean
 }) {
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as FilmTab)}>
@@ -49,7 +52,7 @@ function FilmTabFrame({
       <TabsContent value="Web">{webTab}</TabsContent>
       <TabsContent value="Material">{materialTab}</TabsContent>
       <TabsContent value="Festivals">
-        <FilmFestivalsTab film={film} />
+        <FilmFestivalsTab film={film} edit={edit} />
       </TabsContent>
     </Tabs>
   )
@@ -87,6 +90,7 @@ function FilmEditView({ film, onDone, tab, onTab }: { film: Film; onDone: () => 
         film={film}
         tab={tab}
         onTab={onTab}
+        edit
         materialTab={<FilmMaterialTab film={film} edit press={f.tab.values.info} setPress={(v) => f.setValue('info', v)} />}
         webTab={
           <FilmWebTab
@@ -128,6 +132,7 @@ function FilmReadView({ film, tab, onTab }: { film: Film; tab: FilmTab; onTab: (
         film={film}
         tab={tab}
         onTab={onTab}
+        edit={false}
         materialTab={<FilmMaterialTab film={film} edit={false} press={film.info ?? ''} setPress={noop} />}
         webTab={
           <FilmWebTab

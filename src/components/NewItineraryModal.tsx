@@ -78,9 +78,13 @@ function EntityPicker({
   )
 }
 
-export function NewItineraryModal({ onClose }: { onClose: () => void }) {
+/**
+ * `film` fixes the film (the Festivals tab of a film page): the picker is
+ * replaced by its title. `onCreated` runs after a successful save.
+ */
+export function NewItineraryModal({ onClose, film: fixedFilm, onCreated }: { onClose: () => void; film?: Picked; onCreated?: () => void }) {
   const qc = useQueryClient()
-  const [film, setFilm] = useState<Picked | null>(null)
+  const [film, setFilm] = useState<Picked | null>(fixedFilm ?? null)
   const [festival, setFestival] = useState<Picked | null>(null)
   const [statusExtern, setStatusExtern] = useState('')
   const [land, setLand] = useState('')
@@ -117,6 +121,7 @@ export function NewItineraryModal({ onClose }: { onClose: () => void }) {
       }
       await createItinerary(body)
       await qc.invalidateQueries({ queryKey: ['itineraries'] })
+      onCreated?.()
       onClose()
     } catch (err) {
       setError((err as ApiError).problem?.detail || (err as ApiError).problem?.title || 'Failed to create itinerary.')
@@ -142,13 +147,17 @@ export function NewItineraryModal({ onClose }: { onClose: () => void }) {
         <div className="space-y-3 px-5 py-4">
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">Film *</label>
-            <EntityPicker
-              title="film"
-              placeholder="Search film…"
-              value={film}
-              onPick={setFilm}
-              fetcher={async (q) => (await getFilms({ search: q, limit: 8 })).data.map((f) => ({ id: f.id, label: `${f.titel}${f.produktionsjahr ? ` (${f.produktionsjahr})` : ''}` }))}
-            />
+            {fixedFilm ? (
+              <div className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground">{fixedFilm.label}</div>
+            ) : (
+              <EntityPicker
+                title="film"
+                placeholder="Search film…"
+                value={film}
+                onPick={setFilm}
+                fetcher={async (q) => (await getFilms({ search: q, limit: 8 })).data.map((f) => ({ id: f.id, label: `${f.titel}${f.produktionsjahr ? ` (${f.produktionsjahr})` : ''}` }))}
+              />
+            )}
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">Festival *</label>

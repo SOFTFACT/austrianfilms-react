@@ -2,14 +2,15 @@ import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, ExternalLink, Loader2, Plus, X } from 'lucide-react'
 import { getFilmAwards, getFilmDownloads, getFilmImages, removeFilmImage, updateFilmImage, uploadFilmImage } from '../api/films'
-import { getItineraries } from '../api/itineraries'
+import { deleteItinerary, getItineraries, patchItinerary } from '../api/itineraries'
 import { formatDate } from '../lib/format'
 import { cn } from '../lib/utils'
-import { itineraryStatusClasses } from '../types/itinerary'
+import { ITINERARY_STATUSES, itineraryStatusClasses } from '../types/itinerary'
 import { WEB_LISTS, WEB_STATUSES, type Film } from '../types/film'
 import type { FilmWebState } from '../hooks/useFilmForm'
 import { useFilmCredits, useSetFilmCreditWeb } from '../hooks/useFilmPeople'
 import { Flag } from './Flag'
+import { NewItineraryModal } from './NewItineraryModal'
 
 /**
  * The tabs of the film page besides "Film": Web, Material and Festivals - the
@@ -539,21 +540,63 @@ function RemoveImageButton({ label, disabled, onConfirm }: { label: string; disa
 /** The itinerary of one film is read in one piece; the longest measured has 250 rows. */
 const ITINERARY_LIMIT = 500
 
-export function FilmFestivalsTab({ film }: { film: Film }) {
+export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) {
+  const qc = useQueryClient()
+  const key = ['film', film.id, 'itinerary']
   const itinerary = useQuery({
-    queryKey: ['film', film.id, 'itinerary'],
+    queryKey: key,
     queryFn: () => getItineraries({ filmId: film.id, limit: ITINERARY_LIMIT, sortField: 'von', sortOrder: 'desc' }),
   })
   const awards = useQuery({ queryKey: ['film', film.id, 'awards'], queryFn: () => getFilmAwards(film.id) })
   const rows = itinerary.data?.data ?? []
   const total = itinerary.data?.pagination.total
+  const [showNew, setShowNew] = useState(false)
+  const [busy, setBusy] = useState('')
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
+
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: key })
+    await qc.invalidateQueries({ queryKey: ['itineraries'] })
+  }
+  /** One write on one row, saved at once as in the 4D mask; then the list is read again. */
+  async function run(id: string, done: string, work: () => Promise<unknown>) {
+    setBusy(id)
+    setMessage(null)
+    try {
+      await work()
+      setMessage({ text: done, error: false })
+    } catch (err) {
+      const e = err as { problem?: { detail?: string; title?: string } }
+      setMessage({ text: e.problem?.detail || e.problem?.title || 'Could not save.', error: true })
+    } finally {
+      await refresh()
+      setBusy('')
+    }
+  }
 
   const th = 'whitespace-nowrap px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground'
   const td = 'px-2 py-1.5 align-top text-sm text-muted-foreground'
+  const premieres: { key: 'premiereWorld' | 'premiereIntl' | 'premiereLocal'; short: string; label: string }[] = [
+    { key: 'premiereWorld', short: 'W', label: 'World Premiere' },
+    { key: 'premiereIntl', short: 'I', label: 'Intl. Premiere' },
+    { key: 'premiereLocal', short: 'P', label: 'Premiere' },
+  ]
 
   return (
     <div className="space-y-4">
       <Block title="Itinerary" count={total}>
+        {edit && (
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowNew(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted"
+            >
+              <Plus className="h-4 w-4" /> Add festival
+            </button>
+            <span className="text-xs text-muted-foreground">Festival entries are saved immediately – Cancel does not undo them.</span>
+          </div>
+        )}
         {itinerary.isLoading ? (
           <Loading />
         ) : itinerary.error ? (
@@ -563,8 +606,8 @@ export function FilmFestivalsTab({ film }: { film: Film }) {
         ) : (
           <>
             <div className="table-scroll max-h-[60vh] overflow-auto rounded border border-border">
-              <table className="w-full min-w-[980px] border-collapse" aria-label="Itinerary">
-                <thead className="sticky top-0 bg-muted">
+              <table className="w-full min-w-[1080px] border-collapse" aria-label="Itinerary">
+                <thead className="sticky top-0 z-10 bg-muted">
                   <tr>
                     <th className={th}>Country</th>
                     <th className={th}>City</th>
@@ -572,41 +615,119 @@ export function FilmFestivalsTab({ film }: { film: Film }) {
                     <th className={cn(th, 'text-right')}>From</th>
                     <th className={cn(th, 'text-right')}>To</th>
                     <th className={th}>Status Extern</th>
+                    <th className={th} title="World Premiere / Intl. Premiere / Premiere">
+                      Premiere
+                    </th>
                     <th className={th}>Submission</th>
                     <th className={th}>Section</th>
                     <th className={th}>Award</th>
+                    {edit && <th className="w-8" />}
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((it) => (
-                    <tr key={it.id} className="border-t border-border">
-                      <td className={td}>
-                        <span className="flex items-center gap-1.5">
-                          <Flag code={it.countryCode} />
-                          <span className="text-xs uppercase">{it.countryCode}</span>
-                        </span>
-                      </td>
-                      <td className={cn(td, 'uppercase')}>{it.cityLabel}</td>
-                      <td className={cn(td, 'font-medium text-foreground')}>{it.festival || it.festivalname}</td>
-                      <td className={cn(td, 'whitespace-nowrap text-right text-xs')}>{formatDate(it.von)}</td>
-                      <td className={cn(td, 'whitespace-nowrap text-right text-xs')}>{formatDate(it.bis)}</td>
-                      <td className={td}>
-                        {it.statusExtern && (
-                          <span
-                            className={cn(
-                              'whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium',
-                              itineraryStatusClasses(it.statusExtern),
-                            )}
-                          >
-                            {it.statusExtern}
+                  {rows.map((it) => {
+                    const name = it.festival || it.festivalname
+                    return (
+                      <tr key={it.id} className={cn('border-t border-border', busy === it.id && 'opacity-60')}>
+                        <td className={td}>
+                          <span className="flex items-center gap-1.5">
+                            <Flag code={it.countryCode} />
+                            <span className="text-xs uppercase">{it.countryCode}</span>
                           </span>
+                        </td>
+                        <td className={cn(td, 'uppercase')}>{it.cityLabel}</td>
+                        <td className={cn(td, 'font-medium text-foreground')}>{name}</td>
+                        <td className={cn(td, 'whitespace-nowrap text-right text-xs')}>{formatDate(it.von)}</td>
+                        <td className={cn(td, 'whitespace-nowrap text-right text-xs')}>{formatDate(it.bis)}</td>
+                        <td className={td}>
+                          {edit ? (
+                            <select
+                              aria-label={`Status of ${name}`}
+                              value={it.statusExtern}
+                              disabled={busy !== ''}
+                              onChange={(e) =>
+                                run(it.id, `${name}: status saved.`, () => patchItinerary(it.id, { statusExtern: e.target.value }))
+                              }
+                              className="rounded border border-border bg-card px-1.5 py-1 text-xs"
+                            >
+                              {/* a stored value outside the pick list stays selectable as it is */}
+                              {!ITINERARY_STATUSES.includes(it.statusExtern) && (
+                                <option value={it.statusExtern}>{it.statusExtern || '—'}</option>
+                              )}
+                              {ITINERARY_STATUSES.map((s) => (
+                                <option key={s} value={s}>
+                                  {s}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            it.statusExtern && (
+                              <span
+                                className={cn(
+                                  'whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium',
+                                  itineraryStatusClasses(it.statusExtern),
+                                )}
+                              >
+                                {it.statusExtern}
+                              </span>
+                            )
+                          )}
+                        </td>
+                        <td className={cn(td, 'whitespace-nowrap text-xs')}>
+                          {edit ? (
+                            <span className="flex items-center gap-2">
+                              {premieres.map((p) => (
+                                <label key={p.key} className="flex items-center gap-1" title={p.label}>
+                                  <input
+                                    type="checkbox"
+                                    aria-label={`${p.label} at ${name}`}
+                                    checked={it[p.key] === true}
+                                    disabled={busy !== ''}
+                                    onChange={(e) =>
+                                      run(it.id, `${name}: ${p.label} saved.`, () => patchItinerary(it.id, { [p.key]: e.target.checked }))
+                                    }
+                                    className="rounded border-border"
+                                  />
+                                  {p.short}
+                                </label>
+                              ))}
+                            </span>
+                          ) : (
+                            premieres
+                              .filter((p) => it[p.key] === true)
+                              .map((p) => p.label)
+                              .join(', ')
+                          )}
+                        </td>
+                        <td className={cn(td, 'text-xs')}>{it.submission}</td>
+                        <td className={cn(td, 'text-xs')}>
+                          {edit ? (
+                            <input
+                              aria-label={`Section at ${name}`}
+                              defaultValue={it.sektion ?? ''}
+                              onBlur={(e) =>
+                                e.target.value !== (it.sektion ?? '') &&
+                                run(it.id, `${name}: section saved.`, () => patchItinerary(it.id, { sektion: e.target.value }))
+                              }
+                              className="w-40 rounded border border-border bg-card px-1.5 py-1 text-xs outline-none focus:border-ring"
+                            />
+                          ) : (
+                            it.sektion
+                          )}
+                        </td>
+                        <td className={cn(td, 'text-xs')}>{it.award}</td>
+                        {edit && (
+                          <td className={td}>
+                            <RemoveImageButton
+                              label={`the entry for ${name}`}
+                              disabled={busy !== ''}
+                              onConfirm={() => run(it.id, `${name}: entry removed.`, () => deleteItinerary(it.id))}
+                            />
+                          </td>
                         )}
-                      </td>
-                      <td className={cn(td, 'text-xs')}>{it.submission}</td>
-                      <td className={cn(td, 'text-xs')}>{it.sektion}</td>
-                      <td className={cn(td, 'text-xs')}>{it.award}</td>
-                    </tr>
-                  ))}
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -616,6 +737,19 @@ export function FilmFestivalsTab({ film }: { film: Film }) {
               </p>
             )}
           </>
+        )}
+        {edit && message && (
+          <p className={cn('mt-2 text-sm', message.error ? 'text-destructive' : 'text-muted-foreground')}>{message.text}</p>
+        )}
+        {showNew && (
+          <NewItineraryModal
+            film={{ id: film.id, label: `${film.titel}${film.produktionsjahr ? ` (${film.produktionsjahr})` : ''}` }}
+            onClose={() => setShowNew(false)}
+            onCreated={() => {
+              setMessage({ text: 'Festival entry added.', error: false })
+              void refresh()
+            }}
+          />
         )}
       </Block>
 

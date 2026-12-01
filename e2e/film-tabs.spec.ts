@@ -240,3 +240,31 @@ test('the Material tab: images with credit and alternative text, International P
   await expect(page.getByLabel('International Press')).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
 })
+
+test('the Festivals tab while editing: every row with status, premiere marks, section and remove', async ({ page }) => {
+  const { total } = await openFilmWithItinerary(page)
+  await page.getByRole('tab', { name: 'Festivals' }).click()
+  const table = page.getByRole('table', { name: 'Itinerary' })
+  await expect(table).toBeVisible({ timeout: 30_000 })
+  const shown = Math.min(total, 500)
+  // Viewing: no controls.
+  await expect(page.getByRole('button', { name: 'Add festival' })).toHaveCount(0)
+  await expect(table.getByRole('combobox')).toHaveCount(0)
+  await expect(table.getByRole('columnheader', { name: 'Premiere' })).toBeVisible()
+
+  // Editing: one status list, three premiere ticks and a remove button per row. Nothing is clicked.
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await expect(page.getByRole('button', { name: 'Add festival' })).toBeVisible()
+  await expect(table.getByRole('combobox')).toHaveCount(shown)
+  await expect(table.getByRole('checkbox')).toHaveCount(shown * 3)
+  await expect(table.getByRole('button', { name: /^Remove the entry/ })).toHaveCount(shown)
+  // The dialog opens with this film fixed, and closes without saving.
+  await page.getByRole('button', { name: 'Add festival' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New itinerary' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByPlaceholder('Search film…')).toHaveCount(0)
+  await expect(dialog.getByPlaceholder('Search festival…')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+})
