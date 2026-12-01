@@ -5,6 +5,7 @@ import { useParty, useUpdateParty, useMarkReviewed } from '../hooks/useParties'
 import { reviewClass } from './partyBits'
 import { KindIcon } from './KindIcon'
 import { BackLink } from './BackLink'
+import { CountryLabel } from './Flag'
 import { cn } from '../lib/utils'
 import { formatDate, localIsoDate } from '../lib/format'
 import type { Party, PartyChannel, PartyRelation } from '../types/party'
@@ -261,7 +262,7 @@ export function PartyDetailPage() {
                       <td className={td}>{[a.street, a.addressLine2].filter(Boolean).join(', ')}</td>
                       <td className={td}>{a.zip}</td>
                       <td className={td}>{a.city}</td>
-                      <td className={td}>{a.countryCode}</td>
+                      <td className={td}><CountryLabel code={a.countryCode} /></td>
                     </tr>
                   ))}
                 </Table>
@@ -335,7 +336,7 @@ export function PartyDetailPage() {
                       </td>
                       <td className={cn(td, 'text-muted-foreground')}>{f.titleEn}</td>
                       <td className={td}>{f.role}</td>
-                      <td className={td}>{f.country}</td>
+                      <td className={td}><CountryLabel code={f.country} /></td>
                       <td className={cn(td, 'text-xs text-muted-foreground')}>{f.source}</td>
                     </tr>
                   ))}

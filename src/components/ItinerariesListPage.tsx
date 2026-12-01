@@ -10,7 +10,7 @@ import { fetchAllPages } from '../lib/fetchAllPages'
 import { type ExportColumn } from '../lib/exportTable'
 import { getItineraries } from '../api/itineraries'
 import { cn, canAutoFocusSearch } from '../lib/utils'
-import { Flag } from './Flag'
+import { Flag, CountryLabel } from './Flag'
 import { NewItineraryModal } from './NewItineraryModal'
 import { ItineraryFilterPanel } from './ItineraryFilterPanel'
 import { ExportMenu } from './ExportMenu'
@@ -34,7 +34,7 @@ function StatusBadge({ status }: { status?: string }) {
 /** Expanded row detail: every column of the list (some are hidden on narrow screens), then the rest. */
 function itineraryDetailFields(i: Itinerary): DetailField[] {
   return [
-    { label: 'Country', value: i.land || i.countryCode },
+    { label: 'Country', value: <CountryLabel code={i.countryCode} text={i.land || i.countryCode} /> },
     { label: 'City', value: i.cityLabel },
     { label: 'Festival', value: i.festival },
     { label: 'Film', value: i.film },

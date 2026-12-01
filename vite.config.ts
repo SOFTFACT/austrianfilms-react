@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
+import { cpSync, existsSync } from 'node:fs'
 
 // Vite dev proxy: /api and /mcp -> AustrianFilms 4D server on :8181.
 // Same-origin routing in dev sidesteps CORS and keeps fetch/cookie defaults
@@ -68,6 +69,27 @@ function buildStamp(): { commit: string; builtAt: string } {
 
 const stamp = buildStamp()
 
+/**
+ * The country flags are the SVGs of the 4D project (WebFolder/flags, the same
+ * files the desktop lists show from Resources/flag-icon). In dev the proxy
+ * above fetches them from 4D. The deployed app is served by Caddy from
+ * WebFolder/app, which proxies /api, /mcp, /getimage and /images only - so
+ * /flags/at.svg answered with index.html there and no flag was ever shown
+ * (measured 2026-12-01). The build therefore carries its own copy.
+ */
+function copyFlags() {
+  const from = path.resolve(import.meta.dirname, '../AustrianFilms/WebFolder/flags')
+  const to = path.resolve(import.meta.dirname, '../AustrianFilms/WebFolder/app/flags')
+  return {
+    name: 'copy-flags',
+    apply: 'build' as const,
+    closeBundle() {
+      if (!existsSync(from)) throw new Error(`flags not found: ${from}`)
+      cpSync(from, to, { recursive: true })
+    },
+  }
+}
+
 export default defineConfig({
   define: {
     __BUILD_COMMIT__: JSON.stringify(stamp.commit),
@@ -81,7 +103,7 @@ export default defineConfig({
     outDir: '../AustrianFilms/WebFolder/app',
     emptyOutDir: true,
   },
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), copyFlags()],
   resolve: {
     // @softfact/api4d-react is linked from a sibling checkout that carries its
     // own node_modules/react. Without dedupe a production build can bundle a

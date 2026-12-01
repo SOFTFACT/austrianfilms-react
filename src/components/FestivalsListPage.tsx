@@ -10,7 +10,7 @@ import { fetchAllPages } from '../lib/fetchAllPages'
 import { type ExportColumn } from '../lib/exportTable'
 import { getFestivals } from '../api/festivals'
 import { cn, canAutoFocusSearch } from '../lib/utils'
-import { Flag } from './Flag'
+import { Flag, CountryLabel } from './Flag'
 import { ExportMenu } from './ExportMenu'
 import { RowInlineDetail, ExpandAllButton, type DetailField } from './RowInlineDetail'
 import { SortHeader } from './SortHeader'
@@ -33,7 +33,7 @@ function websiteHref(url: string): string {
 /** Expanded row detail: every column of the list (some are hidden on narrow screens), then the rest. */
 function festivalDetailFields(f: Festival): DetailField[] {
   return [
-    { label: 'Country', value: f.land || f.countryCode },
+    { label: 'Country', value: <CountryLabel code={f.countryCode} text={f.land || f.countryCode} /> },
     { label: 'City', value: f.firmaEngl },
     { label: 'Festival', value: f.festival },
     { label: 'From', value: formatDate(f.von) },
