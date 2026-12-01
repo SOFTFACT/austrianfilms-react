@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, ExternalLink, Loader2, Plus, X } from 'lucide-react'
 import { getFilmAwards, getFilmDownloads, getFilmImages, removeFilmImage, updateFilmImage, uploadFilmImage } from '../api/films'
@@ -551,27 +551,45 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
   const rows = itinerary.data?.data ?? []
   const total = itinerary.data?.pagination.total
   const [showNew, setShowNew] = useState(false)
-  const [busy, setBusy] = useState('')
+  /** Rows with a write under way - shown dimmed, never locked (see run). */
+  const [busy, setBusy] = useState<string[]>([])
+  /** Counts failed writes; part of the key of the text fields, so they show the stored text again. */
+  const [failed, setFailed] = useState(0)
+  /** The writes of this tab, one after the other in the order they were made. */
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
 
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: key })
     await qc.invalidateQueries({ queryKey: ['itineraries'] })
+    // the award text of a row and the block below come from the same entries
+    await qc.invalidateQueries({ queryKey: ['film', film.id, 'awards'] })
   }
-  /** One write on one row, saved at once as in the 4D mask; then the list is read again. */
-  async function run(id: string, done: string, work: () => Promise<unknown>) {
-    setBusy(id)
-    setMessage(null)
-    try {
-      await work()
-      setMessage({ text: done, error: false })
-    } catch (err) {
-      const e = err as { problem?: { detail?: string; title?: string } }
-      setMessage({ text: e.problem?.detail || e.problem?.title || 'Could not save.', error: true })
-    } finally {
-      await refresh()
-      setBusy('')
-    }
+  /**
+   * One write on one row, saved at once as in the 4D mask; then the list is
+   * read again. Writes queue up instead of locking the controls: leaving a
+   * text field by clicking a tick or a status list starts the save of the
+   * field first, and a control disabled at that moment would swallow the click.
+   */
+  function run(id: string, done: string, work: () => Promise<unknown>) {
+    setBusy((b) => [...b, id])
+    queue.current = queue.current.then(async () => {
+      setMessage(null)
+      try {
+        await work()
+        setMessage({ text: done, error: false })
+      } catch (err) {
+        const e = err as { problem?: { detail?: string; title?: string } }
+        setMessage({ text: e.problem?.detail || e.problem?.title || 'Could not save.', error: true })
+        setFailed((n) => n + 1)
+      } finally {
+        await refresh()
+        setBusy((b) => {
+          const at = b.indexOf(id)
+          return at < 0 ? b : [...b.slice(0, at), ...b.slice(at + 1)]
+        })
+      }
+    })
   }
 
   const th = 'whitespace-nowrap px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground'
@@ -633,7 +651,7 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                   {rows.map((it) => {
                     const name = it.festival || it.festivalname
                     return (
-                      <tr key={it.id} className={cn('border-t border-border', busy === it.id && 'opacity-60')}>
+                      <tr key={it.id} className={cn('border-t border-border', busy.includes(it.id) && 'opacity-60')}>
                         <td className={td}>
                           <span className="flex items-center gap-1.5">
                             <Flag code={it.countryCode} />
@@ -649,15 +667,16 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                             <select
                               aria-label={`Status of ${name}`}
                               value={it.statusExtern ?? ''}
-                              disabled={busy !== ''}
-                              onChange={(e) =>
-                                run(it.id, `${name}: status saved.`, () => patchItinerary(it.id, { statusExtern: e.target.value }))
-                              }
+                              onChange={(e) => {
+                                // read now: the queued write runs later, when the control shows the stored value again
+                                const statusExtern = e.target.value
+                                run(it.id, `${name}: status saved.`, () => patchItinerary(it.id, { statusExtern }))
+                              }}
                               className="rounded border border-border bg-card px-1.5 py-1 text-xs"
                             >
                               {/* a stored value outside the pick list stays selectable as it is */}
-                              {!ITINERARY_STATUSES.includes(it.statusExtern) && (
-                                <option value={it.statusExtern}>{it.statusExtern || '—'}</option>
+                              {!ITINERARY_STATUSES.includes(it.statusExtern ?? '') && (
+                                <option value={it.statusExtern ?? ''}>{it.statusExtern || '—'}</option>
                               )}
                               {ITINERARY_STATUSES.map((s) => (
                                 <option key={s} value={s}>
@@ -687,10 +706,10 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                                     type="checkbox"
                                     aria-label={`${p.label} at ${name}`}
                                     checked={it[p.key] === true}
-                                    disabled={busy !== ''}
-                                    onChange={(e) =>
-                                      run(it.id, `${name}: ${p.label} saved.`, () => patchItinerary(it.id, { [p.key]: e.target.checked }))
-                                    }
+                                    onChange={(e) => {
+                                      const checked = e.target.checked
+                                      run(it.id, `${name}: ${p.label} saved.`, () => patchItinerary(it.id, { [p.key]: checked }))
+                                    }}
                                     className="rounded border-border"
                                   />
                                   {p.short}
@@ -708,12 +727,13 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                         <td className={cn(td, 'text-xs')}>
                           {edit ? (
                             <input
+                              key={`${it.sektion ?? ''}:${failed}`}
                               aria-label={`Section at ${name}`}
                               defaultValue={it.sektion ?? ''}
-                              onBlur={(e) =>
-                                e.target.value !== (it.sektion ?? '') &&
-                                run(it.id, `${name}: section saved.`, () => patchItinerary(it.id, { sektion: e.target.value }))
-                              }
+                              onBlur={(e) => {
+                                const sektion = e.target.value
+                                if (sektion !== (it.sektion ?? '')) run(it.id, `${name}: section saved.`, () => patchItinerary(it.id, { sektion }))
+                              }}
                               className="w-40 rounded border border-border bg-card px-1.5 py-1 text-xs outline-none focus:border-ring"
                             />
                           ) : (
@@ -723,12 +743,13 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                         <td className={cn(td, 'text-xs')}>
                           {edit ? (
                             <input
+                              key={`${it.screeningFee ?? ''}:${failed}`}
                               aria-label={`Screening fee at ${name}`}
                               defaultValue={it.screeningFee ?? ''}
-                              onBlur={(e) =>
-                                e.target.value !== (it.screeningFee ?? '') &&
-                                run(it.id, `${name}: screening fee saved.`, () => patchItinerary(it.id, { screeningFee: e.target.value }))
-                              }
+                              onBlur={(e) => {
+                                const screeningFee = e.target.value
+                                if (screeningFee !== (it.screeningFee ?? '')) run(it.id, `${name}: screening fee saved.`, () => patchItinerary(it.id, { screeningFee }))
+                              }}
                               className="w-28 rounded border border-border bg-card px-1.5 py-1 text-xs outline-none focus:border-ring"
                             />
                           ) : (
@@ -744,10 +765,10 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                               type="checkbox"
                               aria-label={`Done at ${name}`}
                               checked={it.todoDone === true}
-                              disabled={busy !== ''}
-                              onChange={(e) =>
-                                run(it.id, `${name}: Done saved.`, () => patchItinerary(it.id, { todoDone: e.target.checked }))
-                              }
+                              onChange={(e) => {
+                                const todoDone = e.target.checked
+                                run(it.id, `${name}: Done saved.`, () => patchItinerary(it.id, { todoDone }))
+                              }}
                               className="rounded border-border"
                             />
                           ) : it.todoDone ? (
@@ -762,7 +783,7 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                           <td className={td}>
                             <RemoveImageButton
                               label={`the entry for ${name}`}
-                              disabled={busy !== ''}
+                              disabled={false}
                               onConfirm={() => run(it.id, `${name}: entry removed.`, () => deleteItinerary(it.id))}
                             />
                           </td>
