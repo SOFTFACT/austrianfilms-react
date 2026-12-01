@@ -252,11 +252,18 @@ test('the Festivals tab while editing: every row with status, premiere marks, se
   await expect(table.getByRole('combobox')).toHaveCount(0)
   await expect(table.getByRole('columnheader', { name: 'Premiere' })).toBeVisible()
 
-  // Editing: one status list, three premiere ticks and a remove button per row. Nothing is clicked.
+  await expect(table.getByRole('columnheader', { name: 'Screening Fee' })).toBeVisible()
+  await expect(table.getByRole('columnheader', { name: 'Σ ToDo' })).toBeVisible()
+  await expect(table.getByRole('textbox')).toHaveCount(0)
+
+  // Editing: one status list, three premiere ticks plus Done, section and screening fee,
+  // and a remove button per row. Nothing is clicked.
   await page.getByRole('button', { name: 'Edit' }).click()
   await expect(page.getByRole('button', { name: 'Add festival' })).toBeVisible()
   await expect(table.getByRole('combobox')).toHaveCount(shown)
-  await expect(table.getByRole('checkbox')).toHaveCount(shown * 3)
+  await expect(table.getByRole('checkbox')).toHaveCount(shown * 4)
+  await expect(table.getByRole('textbox')).toHaveCount(shown * 2)
+  await expect(table.getByRole('checkbox', { name: /^Done at / })).toHaveCount(shown)
   await expect(table.getByRole('button', { name: /^Remove the entry/ })).toHaveCount(shown)
   // The dialog opens with this film fixed, and closes without saving.
   await page.getByRole('button', { name: 'Add festival' }).click()

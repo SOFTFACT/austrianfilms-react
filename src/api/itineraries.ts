@@ -62,6 +62,9 @@ export function createItinerary(body: NewItineraryBody): Promise<{ success: bool
 export interface ItineraryPatch {
   statusExtern?: string
   sektion?: string
+  screeningFee?: string
+  /** Done of the topmost history line; 409 when the entry has no history line. */
+  todoDone?: boolean
   premiereWorld?: boolean
   premiereIntl?: boolean
   premiereLocal?: boolean

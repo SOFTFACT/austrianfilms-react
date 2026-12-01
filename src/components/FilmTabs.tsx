@@ -606,7 +606,7 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
         ) : (
           <>
             <div className="table-scroll max-h-[60vh] overflow-auto rounded border border-border">
-              <table className="w-full min-w-[1080px] border-collapse" aria-label="Itinerary">
+              <table className="w-full min-w-[1560px] border-collapse" aria-label="Itinerary">
                 <thead className="sticky top-0 z-10 bg-muted">
                   <tr>
                     <th className={th}>Country</th>
@@ -620,6 +620,11 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                     </th>
                     <th className={th}>Submission</th>
                     <th className={th}>Section</th>
+                    <th className={th}>Screening Fee</th>
+                    <th className={th}>Σ Note Intern</th>
+                    <th className={th}>Σ Note Extern</th>
+                    <th className={cn(th, 'text-center')}>Done</th>
+                    <th className={th}>Σ ToDo</th>
                     <th className={th}>Award</th>
                     {edit && <th className="w-8" />}
                   </tr>
@@ -643,7 +648,7 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                           {edit ? (
                             <select
                               aria-label={`Status of ${name}`}
-                              value={it.statusExtern}
+                              value={it.statusExtern ?? ''}
                               disabled={busy !== ''}
                               onChange={(e) =>
                                 run(it.id, `${name}: status saved.`, () => patchItinerary(it.id, { statusExtern: e.target.value }))
@@ -715,6 +720,43 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                             it.sektion
                           )}
                         </td>
+                        <td className={cn(td, 'text-xs')}>
+                          {edit ? (
+                            <input
+                              aria-label={`Screening fee at ${name}`}
+                              defaultValue={it.screeningFee ?? ''}
+                              onBlur={(e) =>
+                                e.target.value !== (it.screeningFee ?? '') &&
+                                run(it.id, `${name}: screening fee saved.`, () => patchItinerary(it.id, { screeningFee: e.target.value }))
+                              }
+                              className="w-28 rounded border border-border bg-card px-1.5 py-1 text-xs outline-none focus:border-ring"
+                            />
+                          ) : (
+                            it.screeningFee
+                          )}
+                        </td>
+                        {/* Notes, Done and ToDo are those of the topmost history line, as in the 4D list. */}
+                        <td className={cn(td, 'max-w-[220px] text-xs')}>{it.noteIntern}</td>
+                        <td className={cn(td, 'max-w-[220px] text-xs')}>{it.noteExtern}</td>
+                        <td className={cn(td, 'text-center')}>
+                          {edit ? (
+                            <input
+                              type="checkbox"
+                              aria-label={`Done at ${name}`}
+                              checked={it.todoDone === true}
+                              disabled={busy !== ''}
+                              onChange={(e) =>
+                                run(it.id, `${name}: Done saved.`, () => patchItinerary(it.id, { todoDone: e.target.checked }))
+                              }
+                              className="rounded border-border"
+                            />
+                          ) : it.todoDone ? (
+                            '✓'
+                          ) : (
+                            ''
+                          )}
+                        </td>
+                        <td className={cn(td, 'max-w-[200px] text-xs')}>{it.todo}</td>
                         <td className={cn(td, 'text-xs')}>{it.award}</td>
                         {edit && (
                           <td className={td}>
