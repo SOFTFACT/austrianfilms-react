@@ -15,42 +15,56 @@ import { ExportMenu } from './ExportMenu'
 import { RowInlineDetail, ExpandAllButton, type DetailField } from './RowInlineDetail'
 import { SortHeader } from './SortHeader'
 import { nextSort, type SortState } from '../lib/sort'
-import { festivalRatingLabel, type Festival, type FestivalFilters } from '../types/festival'
+import { festivalRatingLabel, festivalRatingText, type Festival, type FestivalFilters } from '../types/festival'
 
-/** Expanded row-detail fields — mirrors the /hq/festivals tabulator row-detail. */
+/** The check columns of the 4D list: header letter, tooltip (tips.json), value. */
+const CHECKS: { key: string; letter: string; tip: string; value: (f: Festival) => boolean | undefined }[] = [
+  { key: 'checked', letter: 'F', tip: 'Has the festival been checked?', value: (f) => f.checked },
+  { key: 'checkedDeadline', letter: 'D', tip: 'Has the deadline been checked?', value: (f) => f.checkedDeadline },
+  { key: 'checkedFestivalCalendar', letter: 'N', tip: 'Has the newsletter been checked?', value: (f) => f.checkedFestivalCalendar },
+  { key: 'checkedProgram', letter: 'P', tip: 'Has the program been checked?', value: (f) => f.checkedProgram },
+  { key: 'checkedMarket', letter: 'M', tip: 'Has the market been checked?', value: (f) => f.checkedMarket },
+]
+
+function websiteHref(url: string): string {
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`
+}
+
+/** Expanded row detail: every column of the list (some are hidden on narrow screens), then the rest. */
 function festivalDetailFields(f: Festival): DetailField[] {
-  const dates = [formatDate(f.von), formatDate(f.bis)].filter(Boolean).join(' – ')
   return [
-    { label: 'Festival', value: f.festival },
-    { label: 'City', value: f.ort },
     { label: 'Country', value: f.land || f.countryCode },
+    { label: 'City', value: f.firmaEngl },
+    { label: 'Festival', value: f.festival },
+    { label: 'From', value: formatDate(f.von) },
+    { label: 'To', value: formatDate(f.bis) },
+    { label: 'R. Deadline', value: formatDate(f.regularDeadline) },
+    { label: 'F. Deadline', value: formatDate(f.finalDeadline) },
+    { label: 'Rating', value: f.rating ? `${festivalRatingText(f.rating)} (${festivalRatingLabel(f.rating)})` : '' },
+    { label: 'Market', value: f.market ? 'yes' : '' },
+    { label: 'Website', value: f.websiteMain },
+    { label: 'Checked', value: CHECKS.filter((c) => c.value(f)).map((c) => c.tip.replace(/^Has the | been checked\?$/g, '')).join(', ') },
+    { label: 'Place', value: f.ort },
     { label: 'Year', value: f.jahr || '' },
-    { label: 'Dates', value: dates },
-    {
-      label: 'Rating',
-      value: f.rating ? (
-        <span className="text-amber-500" title={festivalRatingLabel(f.rating)}>
-          {'★'.repeat(Math.min(f.rating, 5))}
-        </span>
-      ) : (
-        ''
-      ),
-    },
     { label: 'ID', value: <span className="font-mono text-xs text-muted-foreground">{f.id}</span> },
   ]
 }
 
-/** CSV export columns — mirrors the /hq/festivals table. */
+/** Export columns: the list columns in their order, then the extras the list does not show. */
 const EXPORT_COLUMNS: ExportColumn<Festival>[] = [
   { header: 'Country', value: (f) => f.countryCode || f.land },
-  { header: 'City', value: (f) => f.ort },
+  { header: 'City', value: (f) => f.firmaEngl },
   { header: 'Festival', value: (f) => f.festival },
-  { header: 'Year', value: (f) => f.jahr || '' },
   { header: 'From', value: (f) => formatDate(f.von) },
   { header: 'To', value: (f) => formatDate(f.bis) },
-  { header: 'Rating', value: (f) => f.rating || '' },
-  { header: 'Email', value: (f) => f.emailMain },
+  { header: 'R. Deadline', value: (f) => formatDate(f.regularDeadline) },
+  { header: 'F. Deadline', value: (f) => formatDate(f.finalDeadline) },
+  { header: 'Rating', value: (f) => (f.rating ? festivalRatingText(f.rating) : '') },
+  { header: 'Market', value: (f) => (f.market ? 'yes' : '') },
   { header: 'Website', value: (f) => f.websiteMain },
+  ...CHECKS.map((c) => ({ header: `${c.letter} checked`, value: (f: Festival) => (c.value(f) ? 'yes' : '') })),
+  { header: 'Place', value: (f) => f.ort },
+  { header: 'Year', value: (f) => f.jahr || '' },
 ]
 
 export function FestivalsListPage() {
@@ -116,15 +130,23 @@ export function FestivalsListPage() {
           <div className="py-12 text-center text-sm text-muted-foreground">No festivals found.</div>
         ) : (
           <div>
-            {/* Column order mirrors /hq/festivals: Flag · City · Festival · Year · From · To · Rating. */}
-            <div className="flex items-center gap-3 border-b border-border px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">
-              <span className="w-16 shrink-0 uppercase">Country</span>
-              <SortHeader label="City" field="ort" sort={sort} onSort={toggleSort} className="hidden w-40 shrink-0 md:flex" />
+            {/* Columns and their order are those of the 4D list (Festival_LISTBOX_es):
+                Country · City · Festival · From · To · R. Deadline · F. Deadline · R. ·
+                M · Website · F D N P M. "City" is firmaEngl there, not the place. */}
+            <div className="flex items-center gap-2 border-b border-border px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">
+              <SortHeader label="Country" field="countryCode" sort={sort} onSort={toggleSort} className="w-16 shrink-0" />
+              <SortHeader label="City" field="firmaEngl" sort={sort} onSort={toggleSort} className="hidden w-36 shrink-0 md:flex" />
               <SortHeader label="Festival" field="festival" sort={sort} onSort={toggleSort} className="min-w-0 flex-1" />
-              <SortHeader label="Year" field="jahr" sort={sort} onSort={toggleSort} className="w-14 shrink-0 justify-end" />
-              <SortHeader label="From" field="von" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 justify-end lg:flex" />
-              <SortHeader label="To" field="bis" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 justify-end lg:flex" />
-              <SortHeader label="Rating" field="rating" sort={sort} onSort={toggleSort} className="hidden w-20 shrink-0 xl:flex" />
+              <SortHeader label="From" field="von" sort={sort} onSort={toggleSort} className="w-20 shrink-0 justify-end" />
+              <SortHeader label="To" field="bis" sort={sort} onSort={toggleSort} className="hidden w-20 shrink-0 justify-end lg:flex" />
+              <SortHeader label="R. Deadline" field="regularDeadline" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 justify-end xl:flex" />
+              <SortHeader label="F. Deadline" field="finalDeadline" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 justify-end xl:flex" />
+              <SortHeader label="R." field="rating" sort={sort} onSort={toggleSort} className="hidden w-12 shrink-0 xl:flex" />
+              <span className="hidden w-6 shrink-0 text-center uppercase 2xl:block" title="Is this a market?">M</span>
+              <SortHeader label="Website" field="websiteMain" sort={sort} onSort={toggleSort} className="hidden w-44 shrink-0 2xl:flex" />
+              {CHECKS.map((c) => (
+                <span key={c.key} className="hidden w-6 shrink-0 text-center uppercase 2xl:block" title={c.tip}>{c.letter}</span>
+              ))}
               <span className="w-5 shrink-0" />
             </div>
             <VirtualList<Festival>
@@ -144,7 +166,7 @@ export function FestivalsListPage() {
                       onClick={() => toggle(f.id)}
                       aria-expanded={exp}
                       className={cn(
-                        'flex h-16 w-full cursor-pointer items-center gap-3 border-b border-border px-3 text-left hover:bg-muted',
+                        'flex h-16 w-full cursor-pointer items-center gap-2 border-b border-border px-3 text-left hover:bg-muted',
                         exp ? 'bg-muted' : 'bg-card',
                       )}
                     >
@@ -152,23 +174,33 @@ export function FestivalsListPage() {
                         <Flag code={f.countryCode} />
                         <span className="text-xs uppercase text-muted-foreground">{f.countryCode}</span>
                       </div>
-                      <div className="hidden w-40 shrink-0 truncate text-sm text-muted-foreground md:block">{f.ort}</div>
+                      <div className="hidden w-36 shrink-0 truncate text-sm uppercase text-muted-foreground md:block" title={f.firmaEngl}>{f.firmaEngl}</div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-foreground">{f.festival || '—'}</div>
-                        <div className="truncate text-xs text-muted-foreground md:hidden">
-                          {[f.ort, f.land || f.countryCode].filter(Boolean).join(', ')}
-                        </div>
+                        <div className="truncate text-sm font-medium text-foreground" title={f.festival}>{f.festival || '—'}</div>
+                        <div className="truncate text-xs uppercase text-muted-foreground md:hidden">{f.firmaEngl}</div>
                       </div>
-                      <div className="w-14 shrink-0 text-right text-sm text-muted-foreground">{f.jahr || ''}</div>
-                      <div className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground lg:block">{formatDate(f.von)}</div>
-                      <div className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground lg:block">{formatDate(f.bis)}</div>
-                      <div className="hidden w-20 shrink-0 text-sm xl:block">
-                        {f.rating ? (
-                          <span className="text-amber-500" title={festivalRatingLabel(f.rating)}>
-                            {'★'.repeat(Math.min(f.rating, 5))}
-                          </span>
+                      <div className="w-20 shrink-0 text-right text-xs text-muted-foreground">{formatDate(f.von)}</div>
+                      <div className="hidden w-20 shrink-0 text-right text-xs text-muted-foreground lg:block">{formatDate(f.bis)}</div>
+                      <div className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground xl:block">{formatDate(f.regularDeadline)}</div>
+                      <div className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground xl:block">{formatDate(f.finalDeadline)}</div>
+                      <div className="hidden w-12 shrink-0 text-xs text-muted-foreground xl:block" title={festivalRatingLabel(f.rating) || undefined}>{festivalRatingText(f.rating)}</div>
+                      <div className="hidden w-6 shrink-0 text-center text-sm text-muted-foreground 2xl:block">{f.market ? '✓' : ''}</div>
+                      <div className="hidden w-44 shrink-0 truncate text-xs 2xl:block">
+                        {f.websiteMain ? (
+                          <a
+                            href={websiteHref(f.websiteMain)}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-blue-600 hover:underline dark:text-blue-400"
+                          >
+                            {f.websiteMain}
+                          </a>
                         ) : null}
                       </div>
+                      {CHECKS.map((c) => (
+                        <div key={c.key} className="hidden w-6 shrink-0 text-center text-sm text-muted-foreground 2xl:block">{c.value(f) ? '✓' : ''}</div>
+                      ))}
                       <ChevronRight className={cn('h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform', exp && 'rotate-90')} />
                     </div>
                     {exp && (

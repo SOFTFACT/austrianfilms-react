@@ -22,6 +22,22 @@ export interface Itinerary {
   premiereIntl?: boolean
   premiereLocal?: boolean
   countryCode?: string
+  // The columns of the 4D list (Itinerary_LISTBOX_es), same texts as there.
+  /** FM_festivals.firmaEngl - what the 4D lists show as "City". */
+  cityLabel?: string
+  /** FM_festivals.festival - the festival's own name. */
+  festival?: string
+  /** Rating code of the festival, see festivalRatingText. */
+  rating?: number
+  /** Latest Status Info of the history with its date ("Submission" in the 4D list). */
+  submission?: string
+  /** Notes, ToDo and Done of the topmost history line. */
+  noteIntern?: string
+  noteExtern?: string
+  todoDone?: boolean
+  todo?: string
+  /** Check mark of the award research, result text and award names. */
+  award?: string
 }
 
 /**

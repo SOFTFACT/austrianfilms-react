@@ -27,7 +27,7 @@ function filmDetailFields(f: Film): DetailField[] {
     { label: 'English title', value: f.englischerTitel },
     { label: 'Year', value: f.produktionsjahr || '' },
     { label: 'Director', value: f.regie },
-    { label: 'Production', value: f.produktion },
+    { label: 'Production', value: f.produktionFull || f.produktion },
     { label: 'Category', value: f.kategorie },
     { label: 'Genre', value: f.filmgenre || f.genreText },
     { label: 'Contact', value: f.betreuung },
@@ -36,13 +36,14 @@ function filmDetailFields(f: Film): DetailField[] {
   ]
 }
 
-/** CSV export columns — mirrors the /hq/films table. */
+/** Export columns: the list columns in their order, then the extras the list does not show. */
 const EXPORT_COLUMNS: ExportColumn<Film>[] = [
   { header: 'Title', value: (f) => f.titel },
-  { header: 'English title', value: (f) => f.englischerTitel },
+  { header: 'Production', value: (f) => f.produktionFull || f.produktion },
+  { header: 'Directors', value: (f) => f.regie },
   { header: 'Year', value: (f) => f.produktionsjahr || '' },
-  { header: 'Director', value: (f) => f.regie },
-  { header: 'Production', value: (f) => f.produktion },
+  { header: 'JART', value: (f) => (f.sourceJART ? 'yes' : '') },
+  { header: 'English title', value: (f) => f.englischerTitel },
   { header: 'Genre', value: (f) => f.filmgenre },
   { header: 'Contact', value: (f) => f.betreuung },
 ]
@@ -205,16 +206,17 @@ export function FilmsListPage() {
           />
         ) : (
           <div>
-            {/* Column header — mirrors /hq/films (Title · Year · Director · Production · Genre · Contact). */}
+            {/* Columns and their order are those of the 4D list (FILM_LISTBOX_es):
+                Title · Production · Directors · Year · JART. The picture in front is
+                an addition of this list. */}
             <div className="flex items-center gap-3 border-b border-border px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">
               <span className="w-16 shrink-0" />
               <SortHeader label="Title" field="titel" sort={sort} onSort={toggleSort} className="min-w-0 flex-1" />
+              <SortHeader label="Production" field="produktion" sort={sort} onSort={toggleSort} className="hidden w-72 shrink-0 lg:flex" />
+              {/* Directors come from the credits (several per film) and cannot be sorted by on the server. */}
+              <span className="hidden w-52 shrink-0 items-center uppercase md:flex">Directors</span>
               <SortHeader label="Year" field="produktionsjahr" sort={sort} onSort={toggleSort} className="w-14 shrink-0 justify-end" />
-              {/* Director is relational/multi-valued (person_film_rel) — not server-sortable, so it's a static header like /hq/films. */}
-              <span className="hidden w-36 shrink-0 items-center uppercase md:flex">Director</span>
-              <SortHeader label="Production" field="produktion" sort={sort} onSort={toggleSort} className="hidden w-44 shrink-0 lg:flex" />
-              <SortHeader label="Genre" field="filmgenre" sort={sort} onSort={toggleSort} className="hidden w-28 shrink-0 xl:flex" />
-              <SortHeader label="Contact" field="betreuung" sort={sort} onSort={toggleSort} className="hidden w-28 shrink-0 2xl:flex" />
+              <span className="w-10 shrink-0 text-center uppercase">JART</span>
               <span className="w-5 shrink-0" />
             </div>
             <VirtualList<Film>
@@ -244,14 +246,13 @@ export function FilmsListPage() {
                         <div className="h-9 w-16 shrink-0 rounded bg-accent" />
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-foreground">{f.titel || '—'}</div>
+                        <div className="truncate text-sm font-medium uppercase text-foreground">{f.titel || '—'}</div>
                         {f.englischerTitel && <div className="truncate text-xs text-muted-foreground">{f.englischerTitel}</div>}
                       </div>
+                      <div className="hidden w-72 shrink-0 truncate text-sm text-muted-foreground lg:block" title={f.produktionFull || f.produktion}>{f.produktionFull || f.produktion}</div>
+                      <div className="hidden w-52 shrink-0 truncate text-sm text-muted-foreground md:block" title={f.regie}>{f.regie}</div>
                       <div className="w-14 shrink-0 text-right text-sm text-muted-foreground">{f.produktionsjahr || ''}</div>
-                      <div className="hidden w-36 shrink-0 truncate text-sm text-muted-foreground md:block">{f.regie}</div>
-                      <div className="hidden w-44 shrink-0 truncate text-xs text-muted-foreground lg:block">{f.produktion}</div>
-                      <div className="hidden w-28 shrink-0 truncate text-xs text-muted-foreground xl:block">{f.filmgenre}</div>
-                      <div className="hidden w-28 shrink-0 truncate text-xs text-muted-foreground 2xl:block">{f.betreuung}</div>
+                      <div className="w-10 shrink-0 text-center text-sm text-muted-foreground" title={f.sourceJART ? 'Imported from JART' : undefined}>{f.sourceJART ? '✓' : ''}</div>
                       <ChevronRight className={cn('h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform', exp && 'rotate-90')} />
                     </div>
                     {exp && (

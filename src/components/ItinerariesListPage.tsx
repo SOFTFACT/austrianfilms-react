@@ -22,47 +22,58 @@ import {
   type Itinerary,
   type ItineraryFilters,
 } from '../types/itinerary'
+import { festivalRatingText } from '../types/festival'
 
-/** Expanded row-detail fields — mirrors the /hq/itineraries tabulator row-detail. */
-function itineraryDetailFields(i: Itinerary): DetailField[] {
-  const dates = [formatDate(i.von), formatDate(i.bis)].filter(Boolean).join(' – ')
-  const fields: DetailField[] = [
-    { label: 'Festival', value: i.festivalname },
-    { label: 'Film', value: i.film },
-    { label: 'Country', value: i.land || i.countryCode },
-    { label: 'City', value: i.city || i.ort },
-    {
-      label: 'Status',
-      value: i.statusExtern ? (
-        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${itineraryStatusClasses(i.statusExtern)}`}>
-          {i.statusExtern}
-        </span>
-      ) : (
-        ''
-      ),
-    },
-    { label: 'Section', value: i.sektion },
-    { label: 'Dates', value: dates },
-    { label: 'Status Info', value: i.statusInfo },
-    { label: 'Screening fee', value: i.screeningFee ? `€${i.screeningFee}` : '' },
-    { label: 'Record date', value: i.datum ? formatDate(i.datum) : '' },
-    { label: 'ID', value: <span className="font-mono text-xs text-muted-foreground">{i.id}</span> },
-  ]
-  if (i.notesPublic) fields.push({ label: 'Notes', value: i.notesPublic, full: true })
-  return fields
+function StatusBadge({ status }: { status?: string }) {
+  if (!status) return null
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-medium uppercase ${itineraryStatusClasses(status)}`}>{status}</span>
+  )
 }
 
-/** CSV export columns — mirrors the visible table plus a few useful extras. */
+/** Expanded row detail: every column of the list (some are hidden on narrow screens), then the rest. */
+function itineraryDetailFields(i: Itinerary): DetailField[] {
+  return [
+    { label: 'Country', value: i.land || i.countryCode },
+    { label: 'City', value: i.cityLabel },
+    { label: 'Festival', value: i.festival },
+    { label: 'Film', value: i.film },
+    { label: 'Rating', value: i.rating ? festivalRatingText(i.rating) : '' },
+    { label: 'From', value: formatDate(i.von) },
+    { label: 'To', value: formatDate(i.bis) },
+    { label: 'Status Extern', value: i.statusExtern ? <StatusBadge status={i.statusExtern} /> : '' },
+    { label: 'Submission', value: i.submission },
+    { label: 'Section', value: i.sektion },
+    { label: 'Screening Fee', value: i.screeningFee },
+    { label: 'Done', value: i.todoDone ? 'yes' : '' },
+    { label: 'Σ ToDo', value: i.todo },
+    { label: 'Award', value: i.award },
+    { label: 'Place', value: i.city || i.ort },
+    { label: 'Record date', value: i.datum ? formatDate(i.datum) : '' },
+    { label: 'ID', value: <span className="font-mono text-xs text-muted-foreground">{i.id}</span> },
+    { label: 'Σ Note Intern', value: i.noteIntern, full: true },
+    { label: 'Σ Note Extern', value: i.noteExtern, full: true },
+  ]
+}
+
+/** Export columns: the list columns in their order, then the extras the list does not show. */
 const EXPORT_COLUMNS: ExportColumn<Itinerary>[] = [
   { header: 'Country', value: (i) => i.countryCode || i.land },
-  { header: 'City', value: (i) => i.city || i.ort },
-  { header: 'Festival', value: (i) => i.festivalname },
+  { header: 'City', value: (i) => i.cityLabel },
+  { header: 'Festival', value: (i) => i.festival },
   { header: 'Film', value: (i) => i.film },
+  { header: 'Rating', value: (i) => (i.rating ? festivalRatingText(i.rating) : '') },
   { header: 'From', value: (i) => formatDate(i.von) },
   { header: 'To', value: (i) => formatDate(i.bis) },
-  { header: 'Status', value: (i) => i.statusExtern },
+  { header: 'Status Extern', value: (i) => i.statusExtern },
+  { header: 'Submission', value: (i) => i.submission },
   { header: 'Section', value: (i) => i.sektion },
-  { header: 'Status Info', value: (i) => i.statusInfo },
+  { header: 'Screening Fee', value: (i) => i.screeningFee },
+  { header: 'Note Intern', value: (i) => i.noteIntern },
+  { header: 'Note Extern', value: (i) => i.noteExtern },
+  { header: 'Done', value: (i) => (i.todoDone ? 'yes' : '') },
+  { header: 'ToDo', value: (i) => i.todo },
+  { header: 'Award', value: (i) => i.award },
   { header: 'Premiere Intl', value: (i) => (i.premiereIntl ? 'yes' : '') },
   { header: 'Premiere Local', value: (i) => (i.premiereLocal ? 'yes' : '') },
 ]
@@ -165,16 +176,30 @@ export function ItinerariesListPage() {
           <div className="py-12 text-center text-sm text-muted-foreground">No itineraries found.</div>
         ) : (
           <div>
-            {/* Column order mirrors /hq/itineraries: Country · City · Festival · Film · From · To · Status · Section. */}
-            <div className="flex items-center gap-3 border-b border-border px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">
-              <span className="w-16 shrink-0 uppercase">Country</span>
-              <SortHeader label="City" field="city" sort={sort} onSort={toggleSort} className="hidden w-32 shrink-0 lg:flex" />
-              <SortHeader label="Festival" field="festivalname" sort={sort} onSort={toggleSort} className="hidden w-40 shrink-0 xl:flex" />
-              <SortHeader label="Film" field="film" sort={sort} onSort={toggleSort} className="min-w-0 flex-1" />
-              <SortHeader label="From" field="von" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 justify-end md:flex" />
-              <SortHeader label="To" field="bis" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 justify-end md:flex" />
-              <SortHeader label="Status" field="statusExtern" sort={sort} onSort={toggleSort} className="w-28 shrink-0" />
-              <SortHeader label="Section" field="sektion" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 2xl:flex" />
+            {/* Columns and their order are those of the 4D list (Itinerary_LISTBOX_es):
+                Country · City · Festival · Film · Rating · From · To · Status Extern ·
+                Submission · Section · Screening Fee · Σ Note Intern · Σ Note Extern ·
+                Done · Σ ToDo · Award. "City" is firmaEngl of the festival there.
+                All sixteen columns show from 2100 px window width; narrower windows
+                drop columns from the right-hand groups (1800, 1440, 1280 px), and
+                the expanded row shows them all. */}
+            <div className="flex items-center gap-2 border-b border-border px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">
+              <span className="w-14 shrink-0 uppercase">Country</span>
+              <SortHeader label="City" field="cityLabel" sort={sort} onSort={toggleSort} className="hidden w-28 shrink-0 lg:flex" />
+              <SortHeader label="Festival" field="festival" sort={sort} onSort={toggleSort} className="hidden min-w-0 flex-1 xl:flex" />
+              <SortHeader label="Film" field="film" sort={sort} onSort={toggleSort} className="min-w-0 flex-[1.4]" />
+              <SortHeader label="Rating" field="rating" sort={sort} onSort={toggleSort} className="hidden w-12 shrink-0 min-[1440px]:flex" />
+              <SortHeader label="From" field="von" sort={sort} onSort={toggleSort} className="hidden w-[4.5rem] shrink-0 justify-end md:flex" />
+              <SortHeader label="To" field="bis" sort={sort} onSort={toggleSort} className="hidden w-[4.5rem] shrink-0 justify-end md:flex" />
+              <SortHeader label="Status Extern" field="statusExtern" sort={sort} onSort={toggleSort} className="w-32 shrink-0" />
+              <span className="hidden w-32 shrink-0 uppercase min-[1440px]:block">Submission</span>
+              <SortHeader label="Section" field="sektion" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 min-[1440px]:flex" />
+              <SortHeader label="Screening Fee" field="screeningFee" sort={sort} onSort={toggleSort} className="hidden w-20 shrink-0 min-[1800px]:flex" />
+              <span className="hidden w-28 shrink-0 truncate uppercase min-[2100px]:block">Σ Note Intern</span>
+              <span className="hidden w-28 shrink-0 truncate uppercase min-[2100px]:block">Σ Note Extern</span>
+              <span className="hidden w-9 shrink-0 text-center uppercase min-[1800px]:block">Done</span>
+              <span className="hidden w-28 shrink-0 uppercase min-[1800px]:block">Σ ToDo</span>
+              <span className="hidden w-32 shrink-0 uppercase min-[1800px]:block">Award</span>
               <span className="w-5 shrink-0" />
             </div>
             <VirtualList<Itinerary>
@@ -194,32 +219,36 @@ export function ItinerariesListPage() {
                       onClick={() => toggle(i.id)}
                       aria-expanded={exp}
                       className={cn(
-                        'flex h-16 w-full cursor-pointer items-center gap-3 border-b border-border px-3 hover:bg-muted',
+                        'flex h-16 w-full cursor-pointer items-center gap-2 border-b border-border px-3 hover:bg-muted',
                         exp ? 'bg-muted' : 'bg-card',
                       )}
                     >
-                      <div className="flex w-16 shrink-0 items-center gap-1.5">
+                      <div className="flex w-14 shrink-0 items-center gap-1.5">
                         <Flag code={i.countryCode} />
                         <span className="text-xs uppercase text-muted-foreground">{i.countryCode}</span>
                       </div>
-                      <div className="hidden w-32 shrink-0 truncate text-sm text-muted-foreground lg:block">{i.city || i.ort}</div>
-                      <div className="hidden w-40 shrink-0 truncate text-sm text-muted-foreground xl:block">{i.festivalname}</div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-foreground">{i.film || '—'}</div>
+                      <div className="hidden w-28 shrink-0 truncate text-sm uppercase text-muted-foreground lg:block" title={i.cityLabel}>{i.cityLabel}</div>
+                      <div className="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground xl:block" title={i.festival}>{i.festival}</div>
+                      <div className="min-w-0 flex-[1.4]">
+                        <div className="truncate text-sm font-medium uppercase text-foreground" title={i.film}>{i.film || '—'}</div>
                         <div className="truncate text-xs text-muted-foreground xl:hidden">
-                          {[i.city || i.ort, i.festivalname].filter(Boolean).join(' · ')}
+                          {[i.cityLabel, i.festival].filter(Boolean).join(' · ')}
                         </div>
                       </div>
-                      <div className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground md:block">{formatDate(i.von)}</div>
-                      <div className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground md:block">{formatDate(i.bis)}</div>
-                      <div className="w-28 shrink-0">
-                        {i.statusExtern ? (
-                          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${itineraryStatusClasses(i.statusExtern)}`}>
-                            {i.statusExtern}
-                          </span>
-                        ) : null}
+                      <div className="hidden w-12 shrink-0 text-xs text-muted-foreground min-[1440px]:block">{i.rating ? festivalRatingText(i.rating) : '-'}</div>
+                      <div className="hidden w-[4.5rem] shrink-0 text-right text-xs text-muted-foreground md:block">{formatDate(i.von)}</div>
+                      <div className="hidden w-[4.5rem] shrink-0 text-right text-xs text-muted-foreground md:block">{formatDate(i.bis)}</div>
+                      <div className="w-32 shrink-0 truncate">
+                        <StatusBadge status={i.statusExtern} />
                       </div>
-                      <div className="hidden w-24 shrink-0 truncate text-xs text-muted-foreground 2xl:block">{i.sektion}</div>
+                      <div className="hidden w-32 shrink-0 truncate text-xs text-muted-foreground min-[1440px]:block" title={i.submission}>{i.submission}</div>
+                      <div className="hidden w-24 shrink-0 truncate text-xs text-muted-foreground min-[1440px]:block" title={i.sektion}>{i.sektion}</div>
+                      <div className="hidden w-20 shrink-0 truncate text-xs text-muted-foreground min-[1800px]:block" title={i.screeningFee}>{i.screeningFee}</div>
+                      <div className="hidden w-28 shrink-0 truncate text-xs text-muted-foreground min-[2100px]:block" title={i.noteIntern}>{i.noteIntern}</div>
+                      <div className="hidden w-28 shrink-0 truncate text-xs text-muted-foreground min-[2100px]:block" title={i.noteExtern}>{i.noteExtern}</div>
+                      <div className="hidden w-9 shrink-0 text-center text-sm text-muted-foreground min-[1800px]:block">{i.todoDone ? '✓' : ''}</div>
+                      <div className="hidden w-28 shrink-0 truncate text-xs text-muted-foreground min-[1800px]:block" title={i.todo}>{i.todo}</div>
+                      <div className="hidden w-32 shrink-0 truncate text-xs text-muted-foreground min-[1800px]:block" title={i.award}>{i.award}</div>
                       <ChevronRight className={cn('h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform', exp && 'rotate-90')} />
                     </div>
                     {exp && (

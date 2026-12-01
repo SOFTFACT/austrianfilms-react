@@ -21,6 +21,13 @@ export interface Festival {
   regularDeadline?: string
   finalDeadline?: string
   bemerkung?: string
+  // The check boxes of the 4D list (Festival_LISTBOX_es).
+  market?: boolean
+  checked?: boolean
+  checkedDeadline?: boolean
+  checkedFestivalCalendar?: boolean
+  checkedProgram?: boolean
+  checkedMarket?: boolean
 }
 
 /**
@@ -34,6 +41,26 @@ export interface FestivalFilters {
   page?: number
   sortField?: string
   sortOrder?: 'asc' | 'desc'
+}
+
+/** Festival rating code -> the short text of the 4D lists (FM_festivalsEntity.ratingText). */
+export function festivalRatingText(rating: number | undefined | null): string {
+  switch (rating) {
+    case 1:
+      return 'Key'
+    case 2:
+      return '1st'
+    case 4:
+      return '2nd'
+    case 8:
+      return '3rd'
+    case 16:
+      return 'Other'
+    case 32:
+      return 'Short'
+    default:
+      return '-'
+  }
 }
 
 /** Festival rating code -> label (1=Key, 2/4/8 tiers, 16=Other). */

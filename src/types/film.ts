@@ -14,6 +14,8 @@ export interface Film {
   regieLegacy?: string
   /** Legacy free text — read-only; the linked companies are productionCompanies. */
   produktion: string
+  /** "Production" of the 4D list: Austrian producer plus co-producers, legacy text as fallback. */
+  produktionFull?: string
   kategorie: string
   filmgenre: string
   genre: number
