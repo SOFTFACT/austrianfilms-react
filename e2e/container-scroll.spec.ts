@@ -3,8 +3,8 @@ import { test, expect, type Page } from '@playwright/test'
 /**
  * App frame: the window never scrolls, <main data-testid="app-scroll"> is the
  * scroll container of a page (scroll behaviour from @softfact/react-kit).
- * Measured on Contacts: the film, festival and itinerary lists scroll in the
- * box of their table instead (e2e/data-table.spec.ts).
+ * Measured on the card view of Contacts: the list tables scroll in the box of
+ * their table instead (e2e/data-table.spec.ts).
  *
  * Read-only. Positions are only asserted where the data set is long enough;
  * a shorter one skips instead of passing on an unscrollable page.
@@ -16,6 +16,7 @@ async function openContacts(page: Page) {
   await page.goto('/parties')
   await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible()
   await expect(page.getByText(/^[\d.,]+ total$/).first()).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Card view' }).click()
   // Rows are there once the container has something to scroll.
   await expect.poll(() => main(page).evaluate((el) => el.scrollHeight - el.clientHeight), { timeout: 30_000 }).toBeGreaterThan(0)
 }
@@ -48,26 +49,53 @@ test('the sticky list header stays pinned to the top of the container', async ({
   expect(gap).toBe(0)
 })
 
+// The position of the frame is kept per page. Measured on a film page: the
+// card view is a choice of the moment and a list comes back as its table, so
+// no list page scrolls the frame after a back navigation or a reload.
+async function openFilmPage(page: Page) {
+  await page.goto('/films')
+  await expect(page.getByRole('heading', { name: 'Films' })).toBeVisible()
+  const token = await page.evaluate(() => localStorage.getItem('austrianfilms_token'))
+  const res = await page.request.get('/api/v1/fmfilms?actualOnly=true&limit=20', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  const films = ((await res.json()) as { data: { id: string }[] }).data
+  // Film pages differ in length (measured: 0 to 628 px of scroll at 720 px
+  // height). Take the first one long enough; none is a failure, not a skip -
+  // a skipped test would report nothing about the position.
+  for (const f of films) {
+    await page.goto(`/films/${f.id}`)
+    await expect(page.getByRole('link', { name: 'Back to films' })).toBeVisible({ timeout: 30_000 })
+    try {
+      await expect.poll(() => main(page).evaluate((el) => el.scrollHeight - el.clientHeight), { timeout: 3_000 }).toBeGreaterThanOrEqual(300)
+      return new RegExp(`/films/${f.id}$`)
+    } catch {
+      /* too short - try the next film */
+    }
+  }
+  throw new Error(`no film page among ${films.length} scrolls 300 px`)
+}
+
 test('forward navigation starts at the top, back returns to the left position', async ({ page }) => {
-  await openContacts(page)
-  await scrollMainTo(page, 800)
+  const url = await openFilmPage(page)
+  await scrollMainTo(page, 300)
   // Let the position be recorded before leaving.
   await page.waitForTimeout(100)
-  await page.getByRole('link', { name: 'Festivals' }).first().click()
-  await expect(page.getByRole('heading', { name: 'Festivals' })).toBeVisible()
+  await page.getByRole('link', { name: 'Contacts' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible()
   expect(await main(page).evaluate((el) => el.scrollTop)).toBe(0)
   await page.goBack()
-  await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible()
-  await expect.poll(() => main(page).evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBe(800)
+  await expect(page).toHaveURL(url)
+  await expect.poll(() => main(page).evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBe(300)
 })
 
-test('a reload lands where the list was left', async ({ page }) => {
-  await openContacts(page)
-  await scrollMainTo(page, 800)
+test('a reload lands where the page was left', async ({ page }) => {
+  const url = await openFilmPage(page)
+  await scrollMainTo(page, 300)
   await page.waitForTimeout(100)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible()
-  await expect.poll(() => main(page).evaluate((el) => el.scrollTop), { timeout: 15_000 }).toBe(800)
+  await expect(page).toHaveURL(url)
+  await expect.poll(() => main(page).evaluate((el) => el.scrollTop), { timeout: 15_000 }).toBe(300)
 })
 
 test('scrolling the container to the end requests the next page', async ({ page }) => {

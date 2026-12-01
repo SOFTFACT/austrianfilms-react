@@ -125,3 +125,23 @@ test.describe('narrow window, scroll bar', () => {
     expect([0, 15]).toContain(await bar())
   })
 })
+
+test('contacts: the columns of the 4D list, extras in the picker, a row opens the contact', async ({ page }) => {
+  await open(page, '/parties', 'Contacts')
+  const names = (await headers(page).allTextContents()).map((t) => t.replace(/[▲▼\s]+$/, '').trim()).filter(Boolean)
+  expect(names.map((n) => n.toUpperCase())).toEqual(['PICTURE', 'NAME', 'KIND', 'COMPANY / CONTACT', 'CITY', 'COUNTRY', 'E-MAIL', 'PHONE'])
+
+  // The table scrolls in its own box, as the other lists do.
+  const b = await box(page).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }))
+  expect(b.scroll).toBeGreaterThan(b.client)
+
+  await page.getByRole('button', { name: 'Columns' }).click()
+  await page.getByLabel('Source').check()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('columnheader', { name: 'Source' })).toHaveCount(1)
+
+  // A click expands the row; the button in the panel opens the contact.
+  await dataRows(page).first().click()
+  await page.getByRole('button', { name: 'Open contact' }).click()
+  await expect(page).toHaveURL(/\/parties\/[^/]+$/)
+})

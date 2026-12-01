@@ -22,7 +22,14 @@ export interface PartyRow {
   /** every reference to the party: credits, articles, awards, contact roles, relationships */
   linkCount: number
   city: string
+  /** ISO code of the preferred address, "" without one */
+  countryCode: string
   email: string
+  phone: string
+  /** company of a person, contact person(s) of an organization or group: "first +n" */
+  counterpart: string
+  /** the same for links whose roles have all ended (greyed in the 4D list) */
+  counterpartPast: string
   /** where the row came from: kontakt, personen, icloud.afcfestivals, jart.credits, … */
   source: string
   reviewState: ReviewState
