@@ -14,11 +14,8 @@ export interface FilmFormState {
   englischerTitel: string
   produktionsjahr: string
   genre: string
-  kategorie: string
   filmgenre: string
-  betreuung: string
   runningTime: string
-  format: string
   originalsprache: string
   filmwebsite: string
   bemerkung: string
@@ -30,11 +27,8 @@ function initState(film?: Film): FilmFormState {
     englischerTitel: film?.englischerTitel ?? '',
     produktionsjahr: film?.produktionsjahr ? String(film.produktionsjahr) : '',
     genre: film?.genre ? String(film.genre) : '',
-    kategorie: film?.kategorie ?? '',
     filmgenre: film?.filmgenre ?? '',
-    betreuung: film?.betreuung ?? '',
     runningTime: film?.runningTime ? String(film.runningTime) : '',
-    format: film?.format ?? '',
     originalsprache: film?.originalsprache ?? '',
     filmwebsite: film?.filmwebsite ?? '',
     bemerkung: film?.bemerkung ?? '',
@@ -81,11 +75,8 @@ export function useFilmForm(film: Film | undefined, onSaved: () => void) {
         produktionsjahr: year,
         englischerTitel: form.englischerTitel || undefined,
         genre: form.genre ? Number(form.genre) : undefined,
-        kategorie: form.kategorie || undefined,
         filmgenre: form.filmgenre || undefined,
-        betreuung: form.betreuung || undefined,
         runningTime: minutes,
-        format: form.format || undefined,
         originalsprache: form.originalsprache || undefined,
         filmwebsite: form.filmwebsite || undefined,
         bemerkung: form.bemerkung || undefined,

@@ -24,6 +24,7 @@ export function getItineraries(filters: ItineraryFilters = {}): Promise<Paginate
   if (filters.sortOrder) p.set('sortOrder', filters.sortOrder)
   if (filters.status) p.set('status', filters.status)
   if (filters.country) p.set('country', filters.country)
+  if (filters.filmId) p.set('filmId', filters.filmId)
   if (filters.dateField && (filters.dateFrom || filters.dateTo)) {
     p.set('dateField', filters.dateField)
     if (filters.dateFrom) p.set('dateFrom', filters.dateFrom)

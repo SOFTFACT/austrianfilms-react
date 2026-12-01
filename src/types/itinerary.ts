@@ -54,6 +54,8 @@ export interface ItineraryFilters {
   sortOrder?: 'asc' | 'desc'
   status?: string
   country?: string
+  /** One film (FM_filme id) - the Festivals tab of the film page. */
+  filmId?: string
   dateField?: 'von' | 'bis' | 'deadline'
   dateFrom?: string
   dateTo?: string

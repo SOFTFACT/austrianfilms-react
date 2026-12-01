@@ -1,5 +1,5 @@
 import { apiFetch } from '@softfact/api4d-react'
-import type { CompanyRole, CreditRole, Film, FilmCredit, FilmFilters, Paginated } from '../types/film'
+import type { CompanyRole, CreditRole, Film, FilmAward, FilmCredit, FilmFilters, FilmImage, Paginated } from '../types/film'
 
 function toQuery(f: FilmFilters): string {
   const p = new URLSearchParams()
@@ -45,12 +45,9 @@ export interface FilmWriteBody {
   produktionsjahr: number
   englischerTitel?: string
   genre?: number
-  kategorie?: string
   filmgenre?: string
-  betreuung?: string
   /** Whole minutes; null clears it. */
   runningTime?: number | null
-  format?: string
   originalsprache?: string
   filmwebsite?: string
   bemerkung?: string
@@ -125,4 +122,14 @@ export function addFilmCompany(
 /** DELETE answers 204 — apiFetch resolves that to undefined. */
 export function removeFilmCompany(relId: string): Promise<void> {
   return apiFetch<void>(`/film-contact-rels/${relId}`, { method: 'DELETE' })
+}
+
+/** The images of a film in website order. `id` is the film's UUID (FM_filme). */
+export function getFilmImages(id: string): Promise<FilmImage[]> {
+  return apiFetch<{ total: number; data: FilmImage[] }>(`/film-images?fm_filme_id=${id}`).then((r) => r.data)
+}
+
+/** The awards of a film, newest first. */
+export function getFilmAwards(id: string): Promise<FilmAward[]> {
+  return apiFetch<{ data: FilmAward[] }>(`/awards?filmId=${id}&limit=200`).then((r) => r.data)
 }

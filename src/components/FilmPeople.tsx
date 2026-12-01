@@ -377,31 +377,3 @@ export function FilmCompaniesSection({ film, editable }: { film: Film; editable:
     </Card>
   )
 }
-
-/**
- * The legacy free texts (JART import), read-only. Shown so a gap between the
- * text and the links stays visible — e.g. a director in the text but no
- * director credit. Hidden when all three are empty.
- */
-export function FilmLegacyPeople({ film }: { film: Film }) {
-  const rows = [
-    { label: 'Director', value: film.regieLegacy },
-    { label: 'Production', value: film.produktion },
-    { label: 'World sales', value: film.weltvertrieb },
-  ].filter((r) => r.value)
-  if (rows.length === 0) return null
-  return (
-    <div className="mt-4 rounded-lg border border-dashed border-border bg-muted/40 p-4">
-      <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Legacy data (JART)</div>
-      <p className="mb-2 text-xs text-muted-foreground">Free text from the old import — read-only. Credits and companies above are what counts.</p>
-      <dl>
-        {rows.map((r) => (
-          <div key={r.label} className="py-1">
-            <dt className="text-xs uppercase tracking-wide text-muted-foreground">{r.label}</dt>
-            <dd className="text-sm text-muted-foreground">{r.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  )
-}

@@ -40,6 +40,44 @@ export interface Film {
   produktionDisplay?: string
   /** Every company linked to the film, in role order (film_contact_rel → Party). */
   productionCompanies?: FilmCompany[]
+  // The Web tab of the 4D mask (read-only here so far).
+  /** 'hidden' | 'public' (cs.WebStatus). */
+  webStatusCode?: string
+  /** One-line explanation of the 4D mask ("On the website now", …). */
+  webVisibility?: string
+  webVisibleFrom?: string | null
+  webVisibleTo?: string | null
+  /** 'none' | 'coming' | 'new' | 'archive' (cs.WebList). */
+  webListCode?: string
+  /** Synopsis as stored: HTML. */
+  webSynopsis?: string
+  webSynopsisDe?: string
+  /** Address of the film page on the website. */
+  webUrl?: string
+}
+
+/** One image of a film (GET /film-images?fm_filme_id=…), in the order of the website. */
+export interface FilmImage {
+  film_bilder_id: string
+  mediaTypeName: string
+  sort_order: number
+  credit: string
+  imageUrl: string
+  imageUrlNatural: string
+}
+
+/** One award of a film (GET /awards?filmId=…). */
+export interface FilmAward {
+  id: string
+  name: string
+  nameEn: string
+  category: string
+  /** candidate | short_list | nominee | won | special_mention | honorable_mention */
+  result: string
+  year: number
+  /** The linked festival's name, else the free text. */
+  festivalDisplay: string
+  webVisible: boolean
 }
 
 /** One person or collective credited on a film (GET /fmfilms/:id:credits). */
