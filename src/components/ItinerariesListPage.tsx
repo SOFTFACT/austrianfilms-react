@@ -1,6 +1,9 @@
 import { useState } from 'react'
-import { Search, Filter, Loader2, Plus, ChevronRight } from 'lucide-react'
-import { VirtualList } from './virtual'
+import { Search, Filter, Loader2, Plus } from 'lucide-react'
+import { DataTable } from './DataTable'
+import { ColumnPicker } from './ColumnPicker'
+import { useColumnVisibility } from '../hooks/useColumnVisibility'
+import type { DataColumn } from '../lib/columns'
 import { useItinerariesInfinite } from '../hooks/useItineraries'
 import { useItineraryFilters } from '../hooks/useItineraryFilters'
 import { useDebounce } from '../hooks/useDebounce'
@@ -9,13 +12,12 @@ import { formatDate } from '../lib/format'
 import { fetchAllPages } from '../lib/fetchAllPages'
 import { type ExportColumn } from '../lib/exportTable'
 import { getItineraries } from '../api/itineraries'
-import { cn, canAutoFocusSearch } from '../lib/utils'
+import { canAutoFocusSearch } from '../lib/utils'
 import { Flag, CountryLabel } from './Flag'
 import { NewItineraryModal } from './NewItineraryModal'
 import { ItineraryFilterPanel } from './ItineraryFilterPanel'
 import { ExportMenu } from './ExportMenu'
 import { RowInlineDetail, ExpandAllButton, type DetailField } from './RowInlineDetail'
-import { SortHeader } from './SortHeader'
 import { nextSort, type SortState } from '../lib/sort'
 import {
   itineraryStatusClasses,
@@ -78,6 +80,51 @@ const EXPORT_COLUMNS: ExportColumn<Itinerary>[] = [
   { header: 'Premiere Local', value: (i) => (i.premiereLocal ? 'yes' : '') },
 ]
 
+/**
+ * The columns of the 4D list (Itinerary_LISTBOX_es), in its order. "City" is
+ * firmaEngl of the festival there. Place and Record date are extras of this
+ * list, offered in the column picker.
+ */
+const COLUMNS: DataColumn<Itinerary>[] = [
+  {
+    key: 'country',
+    label: 'Country',
+    width: '64px',
+    cell: (i) => (
+      <span className="flex items-center gap-1.5">
+        <Flag code={i.countryCode} />
+        <span className="text-xs uppercase">{i.countryCode}</span>
+      </span>
+    ),
+  },
+  { key: 'city', label: 'City', width: 'minmax(130px, 1fr)', sortField: 'cityLabel', className: 'uppercase', cell: (i) => i.cityLabel, title: (i) => i.cityLabel },
+  { key: 'festival', label: 'Festival', width: 'minmax(190px, 1.6fr)', sortField: 'festival', cell: (i) => i.festival, title: (i) => i.festival },
+  {
+    key: 'film',
+    label: 'Film',
+    width: 'minmax(190px, 1.6fr)',
+    sortField: 'film',
+    alwaysOn: true,
+    className: 'font-medium uppercase text-foreground',
+    cell: (i) => i.film || '—',
+    title: (i) => i.film,
+  },
+  { key: 'rating', label: 'Rating', width: '56px', sortField: 'rating', className: 'text-xs', cell: (i) => (i.rating ? festivalRatingText(i.rating) : '-') },
+  { key: 'von', label: 'From', width: '84px', sortField: 'von', align: 'right', className: 'text-xs', cell: (i) => formatDate(i.von) },
+  { key: 'bis', label: 'To', width: '84px', sortField: 'bis', align: 'right', className: 'text-xs', cell: (i) => formatDate(i.bis) },
+  { key: 'statusExtern', label: 'Status Extern', width: '140px', sortField: 'statusExtern', cell: (i) => <StatusBadge status={i.statusExtern} /> },
+  { key: 'submission', label: 'Submission', width: 'minmax(140px, 1fr)', className: 'text-xs', cell: (i) => i.submission, title: (i) => i.submission },
+  { key: 'sektion', label: 'Section', width: 'minmax(110px, 1fr)', sortField: 'sektion', className: 'text-xs', cell: (i) => i.sektion, title: (i) => i.sektion },
+  { key: 'screeningFee', label: 'Screening Fee', width: '120px', sortField: 'screeningFee', className: 'text-xs', cell: (i) => i.screeningFee, title: (i) => i.screeningFee },
+  { key: 'noteIntern', label: 'Σ Note Intern', width: 'minmax(130px, 1fr)', className: 'text-xs', cell: (i) => i.noteIntern, title: (i) => i.noteIntern },
+  { key: 'noteExtern', label: 'Σ Note Extern', width: 'minmax(130px, 1fr)', className: 'text-xs', cell: (i) => i.noteExtern, title: (i) => i.noteExtern },
+  { key: 'todoDone', label: 'Done', width: '44px', align: 'center', cell: (i) => (i.todoDone ? '✓' : '') },
+  { key: 'todo', label: 'Σ ToDo', width: 'minmax(110px, 1fr)', className: 'text-xs', cell: (i) => i.todo, title: (i) => i.todo },
+  { key: 'award', label: 'Award', width: 'minmax(130px, 1fr)', className: 'text-xs', cell: (i) => i.award, title: (i) => i.award },
+  { key: 'ort', label: 'Place', width: 'minmax(120px, 1fr)', sortField: 'city', defaultHidden: true, cell: (i) => i.city || i.ort, title: (i) => i.city || i.ort },
+  { key: 'datum', label: 'Record date', width: '96px', sortField: 'datum', align: 'right', defaultHidden: true, className: 'text-xs', cell: (i) => (i.datum ? formatDate(i.datum) : '') },
+]
+
 export function ItinerariesListPage() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 300)
@@ -87,6 +134,7 @@ export function ItinerariesListPage() {
   const toggleSort = (field: string) => setSort((s) => nextSort(s, field))
   const { filters, update, clear, activeCount } = useItineraryFilters()
   const { isExpanded, toggle, expandAll, collapseAll } = useExpandableRows()
+  const columns = useColumnVisibility('austrianfilms_columns_itineraries', COLUMNS)
 
   const apiFilters: ItineraryFilters = {
     search: debouncedSearch || undefined,
@@ -108,7 +156,7 @@ export function ItinerariesListPage() {
   const toggleAll = () => (allExpanded ? collapseAll() : expandAll(items.map((i) => i.id)))
 
   return (
-    <div className="flex flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="sticky top-0 z-10 border-b border-border bg-muted/95 px-4 py-3 backdrop-blur md:px-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-lg font-semibold text-foreground">Itineraries</h1>
@@ -141,6 +189,7 @@ export function ItinerariesListPage() {
                 <span className="ml-1 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{activeCount}</span>
               )}
             </button>
+            <ColumnPicker columns={COLUMNS} visible={columns.visible} onChange={columns.setVisible} onReset={columns.reset} isDefault={columns.isDefault} />
             <ExpandAllButton allExpanded={allExpanded} onToggle={toggleAll} />
             <ExportMenu<Itinerary>
               filenameBase="itineraries"
@@ -165,7 +214,7 @@ export function ItinerariesListPage() {
         />
       </div>
 
-      <div className="px-4 py-3 md:px-6">
+      <div className="flex min-h-0 flex-1 flex-col px-4 py-3 md:px-6">
         {isLoading ? (
           <div className="flex justify-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
         ) : error ? (
@@ -175,90 +224,22 @@ export function ItinerariesListPage() {
         ) : items.length === 0 ? (
           <div className="py-12 text-center text-sm text-muted-foreground">No itineraries found.</div>
         ) : (
-          <div>
-            {/* Columns and their order are those of the 4D list (Itinerary_LISTBOX_es):
-                Country · City · Festival · Film · Rating · From · To · Status Extern ·
-                Submission · Section · Screening Fee · Σ Note Intern · Σ Note Extern ·
-                Done · Σ ToDo · Award. "City" is firmaEngl of the festival there.
-                All sixteen columns show from 2100 px window width; narrower windows
-                drop columns from the right-hand groups (1800, 1440, 1280 px), and
-                the expanded row shows them all. */}
-            <div className="flex items-center gap-2 border-b border-border px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">
-              <span className="w-14 shrink-0 uppercase">Country</span>
-              <SortHeader label="City" field="cityLabel" sort={sort} onSort={toggleSort} className="hidden w-28 shrink-0 lg:flex" />
-              <SortHeader label="Festival" field="festival" sort={sort} onSort={toggleSort} className="hidden min-w-0 flex-1 xl:flex" />
-              <SortHeader label="Film" field="film" sort={sort} onSort={toggleSort} className="min-w-0 flex-[1.4]" />
-              <SortHeader label="Rating" field="rating" sort={sort} onSort={toggleSort} className="hidden w-12 shrink-0 min-[1440px]:flex" />
-              <SortHeader label="From" field="von" sort={sort} onSort={toggleSort} className="hidden w-[4.5rem] shrink-0 justify-end md:flex" />
-              <SortHeader label="To" field="bis" sort={sort} onSort={toggleSort} className="hidden w-[4.5rem] shrink-0 justify-end md:flex" />
-              <SortHeader label="Status Extern" field="statusExtern" sort={sort} onSort={toggleSort} className="w-32 shrink-0" />
-              <span className="hidden w-32 shrink-0 uppercase min-[1440px]:block">Submission</span>
-              <SortHeader label="Section" field="sektion" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 min-[1440px]:flex" />
-              <SortHeader label="Screening Fee" field="screeningFee" sort={sort} onSort={toggleSort} className="hidden w-20 shrink-0 min-[1800px]:flex" />
-              <span className="hidden w-28 shrink-0 truncate uppercase min-[2100px]:block">Σ Note Intern</span>
-              <span className="hidden w-28 shrink-0 truncate uppercase min-[2100px]:block">Σ Note Extern</span>
-              <span className="hidden w-9 shrink-0 text-center uppercase min-[1800px]:block">Done</span>
-              <span className="hidden w-28 shrink-0 uppercase min-[1800px]:block">Σ ToDo</span>
-              <span className="hidden w-32 shrink-0 uppercase min-[1800px]:block">Award</span>
-              <span className="w-5 shrink-0" />
-            </div>
-            <VirtualList<Itinerary>
-              items={items}
-              estimateSize={64}
-              variableHeight
-              hasNextPage={hasNextPage}
-              isFetchingNextPage={isFetchingNextPage}
-              fetchNextPage={fetchNextPage}
-              getItemKey={(i) => i.id}
-              renderItem={(i) => {
-                const exp = isExpanded(i.id)
-                return (
-                  <div>
-                    <div
-                      role="row"
-                      onClick={() => toggle(i.id)}
-                      aria-expanded={exp}
-                      className={cn(
-                        'flex h-16 w-full cursor-pointer items-center gap-2 border-b border-border px-3 hover:bg-muted',
-                        exp ? 'bg-muted' : 'bg-card',
-                      )}
-                    >
-                      <div className="flex w-14 shrink-0 items-center gap-1.5">
-                        <Flag code={i.countryCode} />
-                        <span className="text-xs uppercase text-muted-foreground">{i.countryCode}</span>
-                      </div>
-                      <div className="hidden w-28 shrink-0 truncate text-sm uppercase text-muted-foreground lg:block" title={i.cityLabel}>{i.cityLabel}</div>
-                      <div className="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground xl:block" title={i.festival}>{i.festival}</div>
-                      <div className="min-w-0 flex-[1.4]">
-                        <div className="truncate text-sm font-medium uppercase text-foreground" title={i.film}>{i.film || '—'}</div>
-                        <div className="truncate text-xs text-muted-foreground xl:hidden">
-                          {[i.cityLabel, i.festival].filter(Boolean).join(' · ')}
-                        </div>
-                      </div>
-                      <div className="hidden w-12 shrink-0 text-xs text-muted-foreground min-[1440px]:block">{i.rating ? festivalRatingText(i.rating) : '-'}</div>
-                      <div className="hidden w-[4.5rem] shrink-0 text-right text-xs text-muted-foreground md:block">{formatDate(i.von)}</div>
-                      <div className="hidden w-[4.5rem] shrink-0 text-right text-xs text-muted-foreground md:block">{formatDate(i.bis)}</div>
-                      <div className="w-32 shrink-0 truncate">
-                        <StatusBadge status={i.statusExtern} />
-                      </div>
-                      <div className="hidden w-32 shrink-0 truncate text-xs text-muted-foreground min-[1440px]:block" title={i.submission}>{i.submission}</div>
-                      <div className="hidden w-24 shrink-0 truncate text-xs text-muted-foreground min-[1440px]:block" title={i.sektion}>{i.sektion}</div>
-                      <div className="hidden w-20 shrink-0 truncate text-xs text-muted-foreground min-[1800px]:block" title={i.screeningFee}>{i.screeningFee}</div>
-                      <div className="hidden w-28 shrink-0 truncate text-xs text-muted-foreground min-[2100px]:block" title={i.noteIntern}>{i.noteIntern}</div>
-                      <div className="hidden w-28 shrink-0 truncate text-xs text-muted-foreground min-[2100px]:block" title={i.noteExtern}>{i.noteExtern}</div>
-                      <div className="hidden w-9 shrink-0 text-center text-sm text-muted-foreground min-[1800px]:block">{i.todoDone ? '✓' : ''}</div>
-                      <div className="hidden w-28 shrink-0 truncate text-xs text-muted-foreground min-[1800px]:block" title={i.todo}>{i.todo}</div>
-                      <div className="hidden w-32 shrink-0 truncate text-xs text-muted-foreground min-[1800px]:block" title={i.award}>{i.award}</div>
-                      <ChevronRight className={cn('h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform', exp && 'rotate-90')} />
-                    </div>
-                    {exp && (
-                      <RowInlineDetail fields={itineraryDetailFields(i)} onClose={() => toggle(i.id)} />
-                    )}
-                  </div>
-                )
-              }}
-            />
-          </div>
+          <DataTable<Itinerary>
+            label="Itineraries"
+            columns={COLUMNS}
+            visible={columns.visible}
+            items={items}
+            getId={(i) => i.id}
+            total={total}
+            sort={sort}
+            onSort={toggleSort}
+            isExpanded={isExpanded}
+            onToggle={toggle}
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            fetchNextPage={fetchNextPage}
+            renderDetail={(i) => <RowInlineDetail fields={itineraryDetailFields(i)} onClose={() => toggle(i.id)} />}
+          />
         )}
       </div>
       {showNew && <NewItineraryModal onClose={() => setShowNew(false)} />}

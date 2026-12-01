@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, Filter, Loader2, LayoutGrid, List as ListIcon, Plus, ChevronRight } from 'lucide-react'
-import { VirtualList, VirtualGrid } from './virtual'
+import { Search, Filter, Loader2, LayoutGrid, List as ListIcon, Plus } from 'lucide-react'
+import { VirtualGrid } from './virtual'
+import { DataTable } from './DataTable'
+import { ColumnPicker } from './ColumnPicker'
+import { useColumnVisibility } from '../hooks/useColumnVisibility'
+import type { DataColumn } from '../lib/columns'
 import { useFilmsInfinite } from '../hooks/useFilms'
 import { useFilmFilters } from '../hooks/useFilmFilters'
 import { useDebounce } from '../hooks/useDebounce'
@@ -14,7 +18,6 @@ import { ExportMenu } from './ExportMenu'
 import { FilmFilterPanel } from './FilmFilterPanel'
 import { FilmFormModal } from './FilmFormModal'
 import { RowInlineDetail, ExpandAllButton, type DetailField } from './RowInlineDetail'
-import { SortHeader } from './SortHeader'
 import { nextSort, type SortState } from '../lib/sort'
 import type { Film, FilmFilters } from '../types/film'
 
@@ -46,6 +49,43 @@ const EXPORT_COLUMNS: ExportColumn<Film>[] = [
   { header: 'English title', value: (f) => f.englischerTitel },
   { header: 'Genre', value: (f) => f.filmgenre },
   { header: 'Contact', value: (f) => f.betreuung },
+]
+
+/**
+ * The columns of the 4D list (FILM_LISTBOX_es), in its order: Title,
+ * Production, Directors, Year, JART. The picture, English title, Genre and
+ * Contact are extras of this list, offered in the column picker.
+ */
+const COLUMNS: DataColumn<Film>[] = [
+  {
+    key: 'image',
+    label: 'Picture',
+    width: '64px',
+    cell: (f) =>
+      f.imageUrl ? (
+        <img src={f.imageUrl} alt="" loading="lazy" className="h-9 w-16 rounded object-cover" />
+      ) : (
+        <div className="h-9 w-16 rounded bg-accent" />
+      ),
+  },
+  {
+    key: 'titel',
+    label: 'Title',
+    width: 'minmax(240px, 2fr)',
+    sortField: 'titel',
+    alwaysOn: true,
+    className: 'font-medium uppercase text-foreground',
+    cell: (f) => f.titel || '—',
+    title: (f) => f.titel,
+  },
+  { key: 'produktion', label: 'Production', width: 'minmax(220px, 1.6fr)', sortField: 'produktion', cell: (f) => f.produktionFull || f.produktion, title: (f) => f.produktionFull || f.produktion },
+  // Directors come from the credits (several per film) and cannot be sorted by on the server.
+  { key: 'regie', label: 'Directors', width: 'minmax(180px, 1.2fr)', cell: (f) => f.regie, title: (f) => f.regie },
+  { key: 'produktionsjahr', label: 'Year', width: '64px', sortField: 'produktionsjahr', align: 'right', cell: (f) => f.produktionsjahr || '' },
+  { key: 'sourceJART', label: 'JART', width: '48px', align: 'center', headerTitle: 'Imported from JART', cell: (f) => (f.sourceJART ? '✓' : '') },
+  { key: 'englischerTitel', label: 'English title', width: 'minmax(200px, 1.4fr)', sortField: 'englischerTitel', defaultHidden: true, cell: (f) => f.englischerTitel, title: (f) => f.englischerTitel },
+  { key: 'filmgenre', label: 'Genre', width: 'minmax(120px, 1fr)', sortField: 'filmgenre', defaultHidden: true, className: 'text-xs', cell: (f) => f.filmgenre, title: (f) => f.filmgenre },
+  { key: 'betreuung', label: 'Contact', width: 'minmax(120px, 1fr)', sortField: 'betreuung', defaultHidden: true, className: 'text-xs', cell: (f) => f.betreuung, title: (f) => f.betreuung },
 ]
 
 function FilmCard({ f, onClick }: { f: Film; onClick: () => void }) {
@@ -81,6 +121,7 @@ export function FilmsListPage() {
   const [sort, setSort] = useState<SortState>({ field: 'produktionsjahr', order: 'desc' })
   const { filters, update, clear, activeCount } = useFilmFilters()
   const { isExpanded, toggle, expandAll, collapseAll } = useExpandableRows()
+  const columns = useColumnVisibility('austrianfilms_columns_films', COLUMNS)
 
   const toggleSort = (field: string) => setSort((s) => nextSort(s, field))
 
@@ -104,7 +145,8 @@ export function FilmsListPage() {
   const toggleAll = () => (allExpanded ? collapseAll() : expandAll(items.map((f) => f.id)))
 
   return (
-    <div className="flex flex-col">
+    // The table has its own scroll box and needs a bounded height; the cards scroll the app frame.
+    <div className={cn('flex flex-col', viewMode === 'list' && 'min-h-0 flex-1')}>
       <div className="sticky top-0 z-10 border-b border-border bg-muted/95 px-4 py-3 backdrop-blur md:px-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-lg font-semibold text-foreground">Films</h1>
@@ -158,6 +200,9 @@ export function FilmsListPage() {
                 <span className="ml-1 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{activeCount}</span>
               )}
             </button>
+            {viewMode === 'list' && (
+              <ColumnPicker columns={COLUMNS} visible={columns.visible} onChange={columns.setVisible} onReset={columns.reset} isDefault={columns.isDefault} />
+            )}
             {viewMode === 'list' && <ExpandAllButton allExpanded={allExpanded} onToggle={toggleAll} />}
             <ExportMenu<Film>
               filenameBase="films"
@@ -182,7 +227,7 @@ export function FilmsListPage() {
         />
       </div>
 
-      <div className="px-4 py-3 md:px-6">
+      <div className={cn('px-4 py-3 md:px-6', viewMode === 'list' && 'flex min-h-0 flex-1 flex-col')}>
         {isLoading ? (
           <div className="flex justify-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
         ) : error ? (
@@ -205,78 +250,38 @@ export function FilmsListPage() {
             renderItem={(f) => <FilmCard f={f} onClick={() => navigate(`/films/${f.id}`)} />}
           />
         ) : (
-          <div>
-            {/* Columns and their order are those of the 4D list (FILM_LISTBOX_es):
-                Title · Production · Directors · Year · JART. The picture in front is
-                an addition of this list. */}
-            <div className="flex items-center gap-3 border-b border-border px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">
-              <span className="w-16 shrink-0" />
-              <SortHeader label="Title" field="titel" sort={sort} onSort={toggleSort} className="min-w-0 flex-1" />
-              <SortHeader label="Production" field="produktion" sort={sort} onSort={toggleSort} className="hidden w-72 shrink-0 lg:flex" />
-              {/* Directors come from the credits (several per film) and cannot be sorted by on the server. */}
-              <span className="hidden w-52 shrink-0 items-center uppercase md:flex">Directors</span>
-              <SortHeader label="Year" field="produktionsjahr" sort={sort} onSort={toggleSort} className="w-14 shrink-0 justify-end" />
-              <span className="w-10 shrink-0 text-center uppercase">JART</span>
-              <span className="w-5 shrink-0" />
-            </div>
-            <VirtualList<Film>
-              items={items}
-              estimateSize={64}
-              variableHeight
-              hasNextPage={hasNextPage}
-              isFetchingNextPage={isFetchingNextPage}
-              fetchNextPage={fetchNextPage}
-              getItemKey={(f) => f.id}
-              renderItem={(f) => {
-                const exp = isExpanded(f.id)
-                return (
-                  <div>
-                    <div
-                      role="row"
-                      onClick={() => toggle(f.id)}
-                      aria-expanded={exp}
-                      className={cn(
-                        'flex h-16 w-full cursor-pointer items-center gap-3 border-b border-border px-3 text-left hover:bg-muted',
-                        exp ? 'bg-muted' : 'bg-card',
-                      )}
-                    >
-                      {f.imageUrl ? (
-                        <img src={f.imageUrl} alt="" loading="lazy" className="h-9 w-16 shrink-0 rounded object-cover" />
-                      ) : (
-                        <div className="h-9 w-16 shrink-0 rounded bg-accent" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium uppercase text-foreground">{f.titel || '—'}</div>
-                        {f.englischerTitel && <div className="truncate text-xs text-muted-foreground">{f.englischerTitel}</div>}
-                      </div>
-                      <div className="hidden w-72 shrink-0 truncate text-sm text-muted-foreground lg:block" title={f.produktionFull || f.produktion}>{f.produktionFull || f.produktion}</div>
-                      <div className="hidden w-52 shrink-0 truncate text-sm text-muted-foreground md:block" title={f.regie}>{f.regie}</div>
-                      <div className="w-14 shrink-0 text-right text-sm text-muted-foreground">{f.produktionsjahr || ''}</div>
-                      <div className="w-10 shrink-0 text-center text-sm text-muted-foreground" title={f.sourceJART ? 'Imported from JART' : undefined}>{f.sourceJART ? '✓' : ''}</div>
-                      <ChevronRight className={cn('h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform', exp && 'rotate-90')} />
-                    </div>
-                    {exp && (
-                      <RowInlineDetail
-                        imageUrl={f.imageUrl || undefined}
-                        imageAlt={f.titel}
-                        fields={filmDetailFields(f)}
-                        actions={
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/films/${f.id}`)}
-                            className="rounded bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-                          >
-                            Open film
-                          </button>
-                        }
-                        onClose={() => toggle(f.id)}
-                      />
-                    )}
-                  </div>
-                )
-              }}
-            />
-          </div>
+          <DataTable<Film>
+            label="Films"
+            columns={COLUMNS}
+            visible={columns.visible}
+            items={items}
+            getId={(f) => f.id}
+            total={total}
+            sort={sort}
+            onSort={toggleSort}
+            isExpanded={isExpanded}
+            onToggle={toggle}
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            fetchNextPage={fetchNextPage}
+            renderDetail={(f) => (
+              <RowInlineDetail
+                imageUrl={f.imageUrl || undefined}
+                imageAlt={f.titel}
+                fields={filmDetailFields(f)}
+                actions={
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/films/${f.id}`)}
+                    className="rounded bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    Open film
+                  </button>
+                }
+                onClose={() => toggle(f.id)}
+              />
+            )}
+          />
         )}
       </div>
 

@@ -2,7 +2,9 @@ import { test, expect, type Page } from '@playwright/test'
 
 /**
  * App frame: the window never scrolls, <main data-testid="app-scroll"> is the
- * one scroll container (scroll behaviour from @softfact/react-kit).
+ * scroll container of a page (scroll behaviour from @softfact/react-kit).
+ * Measured on Contacts: the film, festival and itinerary lists scroll in the
+ * box of their table instead (e2e/data-table.spec.ts).
  *
  * Read-only. Positions are only asserted where the data set is long enough;
  * a shorter one skips instead of passing on an unscrollable page.
@@ -10,10 +12,12 @@ import { test, expect, type Page } from '@playwright/test'
 
 const main = (page: Page) => page.getByTestId('app-scroll')
 
-async function openFilms(page: Page) {
-  await page.goto('/films')
-  await expect(page.getByRole('heading', { name: 'Films' })).toBeVisible()
-  await expect(page.getByRole('row').first()).toBeVisible({ timeout: 30_000 })
+async function openContacts(page: Page) {
+  await page.goto('/parties')
+  await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible()
+  await expect(page.getByText(/^[\d.,]+ total$/).first()).toBeVisible({ timeout: 30_000 })
+  // Rows are there once the container has something to scroll.
+  await expect.poll(() => main(page).evaluate((el) => el.scrollHeight - el.clientHeight), { timeout: 30_000 }).toBeGreaterThan(0)
 }
 
 async function scrollMainTo(page: Page, top: number) {
@@ -24,7 +28,7 @@ async function scrollMainTo(page: Page, top: number) {
 }
 
 test('the window never scrolls; <main> is the scroll container', async ({ page }) => {
-  await openFilms(page)
+  await openContacts(page)
   const doc = await page.evaluate(() => ({
     scroll: document.scrollingElement!.scrollHeight,
     viewport: window.innerHeight,
@@ -35,7 +39,7 @@ test('the window never scrolls; <main> is the scroll container', async ({ page }
 })
 
 test('the sticky list header stays pinned to the top of the container', async ({ page }) => {
-  await openFilms(page)
+  await openContacts(page)
   await scrollMainTo(page, 800)
   const gap = await page.evaluate(() => {
     const m = document.querySelector('[data-testid="app-scroll"]')!
@@ -45,7 +49,7 @@ test('the sticky list header stays pinned to the top of the container', async ({
 })
 
 test('forward navigation starts at the top, back returns to the left position', async ({ page }) => {
-  await openFilms(page)
+  await openContacts(page)
   await scrollMainTo(page, 800)
   // Let the position be recorded before leaving.
   await page.waitForTimeout(100)
@@ -53,23 +57,23 @@ test('forward navigation starts at the top, back returns to the left position', 
   await expect(page.getByRole('heading', { name: 'Festivals' })).toBeVisible()
   expect(await main(page).evaluate((el) => el.scrollTop)).toBe(0)
   await page.goBack()
-  await expect(page.getByRole('heading', { name: 'Films' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible()
   await expect.poll(() => main(page).evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBe(800)
 })
 
 test('a reload lands where the list was left', async ({ page }) => {
-  await openFilms(page)
+  await openContacts(page)
   await scrollMainTo(page, 800)
   await page.waitForTimeout(100)
   await page.reload()
-  await expect(page.getByRole('row').first()).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible()
   await expect.poll(() => main(page).evaluate((el) => el.scrollTop), { timeout: 15_000 }).toBe(800)
 })
 
 test('scrolling the container to the end requests the next page', async ({ page }) => {
-  await openFilms(page)
+  await openContacts(page)
   const nextPage = page.waitForRequest(
-    (r) => r.url().includes('/api/v1/fmfilms') && /offset=(?!0\b)\d+/.test(r.url()),
+    (r) => r.url().includes('/api/v1/parties') && /offset=(?!0\b)\d+/.test(r.url()),
     { timeout: 30_000 },
   )
   await main(page).evaluate((el) => el.scrollTo(0, el.scrollHeight))
@@ -107,10 +111,10 @@ test.describe('phone width', () => {
 })
 
 test('loading the next page says so in English', async ({ page }) => {
-  await openFilms(page)
+  await openContacts(page)
   // Hold the next page back so the loading row stays on screen.
   let held = 0
-  await page.route(/\/api\/v1\/fmfilms\?.*offset=(?!0\b)\d+/, async (route) => {
+  await page.route(/\/api\/v1\/parties\?.*offset=(?!0\b)\d+/, async (route) => {
     held++
     await new Promise((r) => setTimeout(r, 1500))
     await route.continue()

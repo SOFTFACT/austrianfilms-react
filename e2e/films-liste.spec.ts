@@ -9,7 +9,8 @@ import { test, expect } from '@playwright/test'
  * instead (does it page? does sorting reach the server? does a row expand?).
  */
 
-const rows = (page: import('@playwright/test').Page) => page.getByRole('row')
+// Data rows only: the column header of the table is a row too.
+const rows = (page: import('@playwright/test').Page) => page.getByRole('row').filter({ has: page.getByRole('cell') })
 const search = (page: import('@playwright/test').Page) => page.getByPlaceholder('Search title…')
 
 /** "2.478 total" → 2478. */
@@ -37,8 +38,8 @@ test('scrolling to the end requests the next page', async ({ page }) => {
     { timeout: 30_000 },
   )
 
-  // The window never scrolls in the app frame; <main> is the scroll container.
-  await page.getByTestId('app-scroll').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  // The table scrolls in its own box, not the app frame.
+  await page.getByTestId('table-scroll').evaluate((el) => el.scrollTo(0, el.scrollHeight))
 
   await nextPage
 })

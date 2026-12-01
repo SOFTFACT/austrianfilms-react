@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, Loader2, ChevronRight } from 'lucide-react'
-import { VirtualList } from './virtual'
+import { Search, Loader2 } from 'lucide-react'
+import { DataTable } from './DataTable'
+import { ColumnPicker } from './ColumnPicker'
+import { useColumnVisibility } from '../hooks/useColumnVisibility'
+import type { DataColumn } from '../lib/columns'
 import { useFestivalsInfinite } from '../hooks/useFestivals'
 import { useDebounce } from '../hooks/useDebounce'
 import { useExpandableRows } from '../hooks/useExpandableRows'
@@ -9,11 +12,10 @@ import { formatDate } from '../lib/format'
 import { fetchAllPages } from '../lib/fetchAllPages'
 import { type ExportColumn } from '../lib/exportTable'
 import { getFestivals } from '../api/festivals'
-import { cn, canAutoFocusSearch } from '../lib/utils'
+import { canAutoFocusSearch } from '../lib/utils'
 import { Flag, CountryLabel } from './Flag'
 import { ExportMenu } from './ExportMenu'
 import { RowInlineDetail, ExpandAllButton, type DetailField } from './RowInlineDetail'
-import { SortHeader } from './SortHeader'
 import { nextSort, type SortState } from '../lib/sort'
 import { festivalRatingLabel, festivalRatingText, type Festival, type FestivalFilters } from '../types/festival'
 
@@ -67,6 +69,76 @@ const EXPORT_COLUMNS: ExportColumn<Festival>[] = [
   { header: 'Year', value: (f) => f.jahr || '' },
 ]
 
+/**
+ * The columns of the 4D list (Festival_LISTBOX_es), in its order. "City" is
+ * firmaEngl there, not the place. Place and Year are extras of this list,
+ * offered in the column picker.
+ */
+const COLUMNS: DataColumn<Festival>[] = [
+  {
+    key: 'country',
+    label: 'Country',
+    width: '64px',
+    sortField: 'countryCode',
+    cell: (f) => (
+      <span className="flex items-center gap-1.5">
+        <Flag code={f.countryCode} />
+        <span className="text-xs uppercase">{f.countryCode}</span>
+      </span>
+    ),
+  },
+  { key: 'city', label: 'City', width: 'minmax(150px, 1fr)', sortField: 'firmaEngl', className: 'uppercase', cell: (f) => f.firmaEngl, title: (f) => f.firmaEngl },
+  {
+    key: 'festival',
+    label: 'Festival',
+    width: 'minmax(260px, 2.2fr)',
+    sortField: 'festival',
+    alwaysOn: true,
+    className: 'font-medium text-foreground',
+    cell: (f) => f.festival || '—',
+    title: (f) => f.festival,
+  },
+  { key: 'von', label: 'From', width: '84px', sortField: 'von', align: 'right', className: 'text-xs', cell: (f) => formatDate(f.von) },
+  { key: 'bis', label: 'To', width: '84px', sortField: 'bis', align: 'right', className: 'text-xs', cell: (f) => formatDate(f.bis) },
+  { key: 'regularDeadline', label: 'R. Deadline', pickerLabel: 'Regular deadline', width: '96px', sortField: 'regularDeadline', align: 'right', className: 'text-xs', cell: (f) => formatDate(f.regularDeadline) },
+  { key: 'finalDeadline', label: 'F. Deadline', pickerLabel: 'Final deadline', width: '96px', sortField: 'finalDeadline', align: 'right', className: 'text-xs', cell: (f) => formatDate(f.finalDeadline) },
+  { key: 'rating', label: 'R.', pickerLabel: 'Rating (R.)', width: '48px', sortField: 'rating', headerTitle: 'Rating', className: 'text-xs', cell: (f) => festivalRatingText(f.rating), title: (f) => festivalRatingLabel(f.rating) || undefined },
+  { key: 'market', label: 'M', pickerLabel: 'Market (M)', width: '24px', align: 'center', headerTitle: 'Is this a market?', cell: (f) => (f.market ? '✓' : '') },
+  {
+    key: 'website',
+    label: 'Website',
+    width: 'minmax(150px, 1fr)',
+    sortField: 'websiteMain',
+    className: 'text-xs',
+    cell: (f) =>
+      f.websiteMain ? (
+        <a
+          href={websiteHref(f.websiteMain)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="text-blue-600 hover:underline dark:text-blue-400"
+        >
+          {f.websiteMain}
+        </a>
+      ) : null,
+    title: (f) => f.websiteMain,
+  },
+  ...CHECKS.map(
+    (c): DataColumn<Festival> => ({
+      key: c.key,
+      label: c.letter,
+      pickerLabel: `${c.tip.replace(/^Has the | been checked\?$/g, '').replace(/^./, (x) => x.toUpperCase())} checked (${c.letter})`,
+      width: '24px',
+      align: 'center',
+      headerTitle: c.tip,
+      cell: (f) => (c.value(f) ? '✓' : ''),
+    }),
+  ),
+  { key: 'ort', label: 'Place', width: 'minmax(130px, 1fr)', sortField: 'ort', defaultHidden: true, cell: (f) => f.ort, title: (f) => f.ort },
+  { key: 'jahr', label: 'Year', width: '60px', sortField: 'jahr', align: 'right', defaultHidden: true, cell: (f) => f.jahr || '' },
+]
+
 export function FestivalsListPage() {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
@@ -74,6 +146,7 @@ export function FestivalsListPage() {
   const [sort, setSort] = useState<SortState>({ field: 'von', order: 'desc' }) // start date, not the year column: a few years are glued ranges (20192020)
   const toggleSort = (field: string) => setSort((s) => nextSort(s, field))
   const { isExpanded, toggle, expandAll, collapseAll } = useExpandableRows()
+  const columns = useColumnVisibility('austrianfilms_columns_festivals', COLUMNS)
 
   const apiFilters: FestivalFilters = {
     search: debouncedSearch || undefined,
@@ -88,7 +161,7 @@ export function FestivalsListPage() {
   const toggleAll = () => (allExpanded ? collapseAll() : expandAll(items.map((f) => f.id)))
 
   return (
-    <div className="flex flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="sticky top-0 z-10 border-b border-border bg-muted/95 px-4 py-3 backdrop-blur md:px-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-lg font-semibold text-foreground">Festivals</h1>
@@ -104,6 +177,7 @@ export function FestivalsListPage() {
                 className="w-56 rounded-lg border border-border bg-card py-2 pl-8 pr-3 text-sm outline-none focus:border-ring md:w-72"
               />
             </div>
+            <ColumnPicker columns={COLUMNS} visible={columns.visible} onChange={columns.setVisible} onReset={columns.reset} isDefault={columns.isDefault} />
             <ExpandAllButton allExpanded={allExpanded} onToggle={toggleAll} />
             <ExportMenu<Festival>
               filenameBase="festivals"
@@ -119,7 +193,7 @@ export function FestivalsListPage() {
         </div>
       </div>
 
-      <div className="px-4 py-3 md:px-6">
+      <div className="flex min-h-0 flex-1 flex-col px-4 py-3 md:px-6">
         {isLoading ? (
           <div className="flex justify-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
         ) : error ? (
@@ -129,102 +203,36 @@ export function FestivalsListPage() {
         ) : items.length === 0 ? (
           <div className="py-12 text-center text-sm text-muted-foreground">No festivals found.</div>
         ) : (
-          <div>
-            {/* Columns and their order are those of the 4D list (Festival_LISTBOX_es):
-                Country · City · Festival · From · To · R. Deadline · F. Deadline · R. ·
-                M · Website · F D N P M. "City" is firmaEngl there, not the place.
-                All sixteen show from 1400 px window width; narrower windows drop
-                columns from the right, and the expanded row shows them all. */}
-            <div className="flex items-center gap-2 border-b border-border px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">
-              <SortHeader label="Country" field="countryCode" sort={sort} onSort={toggleSort} className="w-16 shrink-0" />
-              <SortHeader label="City" field="firmaEngl" sort={sort} onSort={toggleSort} className="hidden w-28 shrink-0 min-[1600px]:w-36 md:flex" />
-              <SortHeader label="Festival" field="festival" sort={sort} onSort={toggleSort} className="min-w-0 flex-1" />
-              <SortHeader label="From" field="von" sort={sort} onSort={toggleSort} className="w-20 shrink-0 justify-end" />
-              <SortHeader label="To" field="bis" sort={sort} onSort={toggleSort} className="hidden w-20 shrink-0 justify-end lg:flex" />
-              <SortHeader label="R. Deadline" field="regularDeadline" sort={sort} onSort={toggleSort} className="hidden w-20 shrink-0 min-[1600px]:w-24 justify-end xl:flex" />
-              <SortHeader label="F. Deadline" field="finalDeadline" sort={sort} onSort={toggleSort} className="hidden w-20 shrink-0 min-[1600px]:w-24 justify-end xl:flex" />
-              <SortHeader label="R." field="rating" sort={sort} onSort={toggleSort} className="hidden w-10 shrink-0 xl:flex" />
-              <span className="hidden w-5 shrink-0 text-center uppercase min-[1400px]:block" title="Is this a market?">M</span>
-              <SortHeader label="Website" field="websiteMain" sort={sort} onSort={toggleSort} className="hidden w-32 shrink-0 min-[1600px]:w-44 min-[1400px]:flex" />
-              {CHECKS.map((c) => (
-                <span key={c.key} className="hidden w-5 shrink-0 text-center uppercase min-[1400px]:block" title={c.tip}>{c.letter}</span>
-              ))}
-              <span className="w-5 shrink-0" />
-            </div>
-            <VirtualList<Festival>
-              items={items}
-              estimateSize={64}
-              variableHeight
-              hasNextPage={hasNextPage}
-              isFetchingNextPage={isFetchingNextPage}
-              fetchNextPage={fetchNextPage}
-              getItemKey={(f) => f.id}
-              renderItem={(f) => {
-                const exp = isExpanded(f.id)
-                return (
-                  <div>
-                    <div
-                      role="row"
-                      onClick={() => toggle(f.id)}
-                      aria-expanded={exp}
-                      className={cn(
-                        'flex h-16 w-full cursor-pointer items-center gap-2 border-b border-border px-3 text-left hover:bg-muted',
-                        exp ? 'bg-muted' : 'bg-card',
-                      )}
-                    >
-                      <div className="flex w-16 shrink-0 items-center gap-1.5">
-                        <Flag code={f.countryCode} />
-                        <span className="text-xs uppercase text-muted-foreground">{f.countryCode}</span>
-                      </div>
-                      <div className="hidden w-28 shrink-0 min-[1600px]:w-36 truncate text-sm uppercase text-muted-foreground md:block" title={f.firmaEngl}>{f.firmaEngl}</div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-foreground" title={f.festival}>{f.festival || '—'}</div>
-                        <div className="truncate text-xs uppercase text-muted-foreground md:hidden">{f.firmaEngl}</div>
-                      </div>
-                      <div className="w-20 shrink-0 text-right text-xs text-muted-foreground">{formatDate(f.von)}</div>
-                      <div className="hidden w-20 shrink-0 text-right text-xs text-muted-foreground lg:block">{formatDate(f.bis)}</div>
-                      <div className="hidden w-20 shrink-0 min-[1600px]:w-24 text-right text-xs text-muted-foreground xl:block">{formatDate(f.regularDeadline)}</div>
-                      <div className="hidden w-20 shrink-0 min-[1600px]:w-24 text-right text-xs text-muted-foreground xl:block">{formatDate(f.finalDeadline)}</div>
-                      <div className="hidden w-10 shrink-0 text-xs text-muted-foreground xl:block" title={festivalRatingLabel(f.rating) || undefined}>{festivalRatingText(f.rating)}</div>
-                      <div className="hidden w-5 shrink-0 text-center text-sm text-muted-foreground min-[1400px]:block">{f.market ? '✓' : ''}</div>
-                      <div className="hidden w-32 shrink-0 min-[1600px]:w-44 truncate text-xs min-[1400px]:block">
-                        {f.websiteMain ? (
-                          <a
-                            href={websiteHref(f.websiteMain)}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="text-blue-600 hover:underline dark:text-blue-400"
-                          >
-                            {f.websiteMain}
-                          </a>
-                        ) : null}
-                      </div>
-                      {CHECKS.map((c) => (
-                        <div key={c.key} className="hidden w-5 shrink-0 text-center text-sm text-muted-foreground min-[1400px]:block">{c.value(f) ? '✓' : ''}</div>
-                      ))}
-                      <ChevronRight className={cn('h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform', exp && 'rotate-90')} />
-                    </div>
-                    {exp && (
-                      <RowInlineDetail
-                        fields={festivalDetailFields(f)}
-                        actions={
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/festivals/${f.id}`)}
-                            className="rounded bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-                          >
-                            Open festival
-                          </button>
-                        }
-                        onClose={() => toggle(f.id)}
-                      />
-                    )}
-                  </div>
-                )
-              }}
-            />
-          </div>
+          <DataTable<Festival>
+            label="Festivals"
+            columns={COLUMNS}
+            visible={columns.visible}
+            items={items}
+            getId={(f) => f.id}
+            total={total}
+            sort={sort}
+            onSort={toggleSort}
+            isExpanded={isExpanded}
+            onToggle={toggle}
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            fetchNextPage={fetchNextPage}
+            renderDetail={(f) => (
+              <RowInlineDetail
+                fields={festivalDetailFields(f)}
+                actions={
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/festivals/${f.id}`)}
+                    className="rounded bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    Open festival
+                  </button>
+                }
+                onClose={() => toggle(f.id)}
+              />
+            )}
+          />
         )}
       </div>
     </div>
