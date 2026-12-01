@@ -1,10 +1,11 @@
 import { type ReactNode } from 'react'
-import { useParams, Link } from 'react-router-dom'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { useParams } from 'react-router-dom'
+import { Loader2 } from 'lucide-react'
 import { useFestival } from '../hooks/useFestivals'
 import { formatDate } from '../lib/format'
 import { festivalRatingLabel } from '../types/festival'
 import { Flag } from './Flag'
+import { BackLink } from './BackLink'
 
 function Field({ label, value }: { label: string; value: ReactNode }) {
   if (value === undefined || value === null || value === '') return null
@@ -22,9 +23,7 @@ export function FestivalDetailPage() {
 
   return (
     <div className="p-4 md:p-6">
-      <Link to="/festivals" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back to festivals
-      </Link>
+      <BackLink to="/festivals" label="Back to festivals" className="mb-4" />
 
       {isLoading ? (
         <div className="flex justify-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>

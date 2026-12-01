@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Loader2, Pencil, Trash2, X, Check } from 'lucide-react'
+import { Loader2, Pencil, Trash2, X, Check } from 'lucide-react'
 import { useFilm } from '../hooks/useFilms'
 import { useFilmForm, type FilmFormState } from '../hooks/useFilmForm'
 import { deleteFilm } from '../api/films'
 import { FILM_GENRES, type Film } from '../types/film'
 import { FilmCompaniesSection, FilmCreditsSection, FilmLegacyPeople } from './FilmPeople'
+import { BackLink } from './BackLink'
 import type { ApiError } from '@softfact/api4d-react'
 
 function Field({ label, value }: { label: string; value: ReactNode }) {
@@ -183,9 +184,7 @@ export function FilmDetailPage() {
   return (
     <div className="p-4 md:p-6">
       <div className="mb-4 flex items-center justify-between">
-        <Link to="/films" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Back to films
-        </Link>
+        <BackLink to="/films" label="Back to films" />
         {film && !editMode && (
           <div className="flex items-center gap-2">
             <button

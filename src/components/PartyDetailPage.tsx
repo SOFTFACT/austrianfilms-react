@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { ArrowLeft, Loader2, CheckCircle2, ExternalLink } from 'lucide-react'
+import { Loader2, CheckCircle2, ExternalLink } from 'lucide-react'
 import { useParty, useUpdateParty, useMarkReviewed } from '../hooks/useParties'
 import { reviewClass } from './partyBits'
 import { KindIcon } from './KindIcon'
+import { BackLink } from './BackLink'
 import { cn } from '../lib/utils'
 import { formatDate, localIsoDate } from '../lib/format'
 import type { Party, PartyChannel, PartyRelation } from '../types/party'
@@ -129,39 +130,42 @@ export function PartyDetailPage() {
 
   return (
     <div className="p-4 md:p-6">
-      <Link to="/parties" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back to contacts
-      </Link>
+      <BackLink to="/parties" label="Back to contacts" className="mb-4" />
 
       {isLoading ? (
         <div className="flex justify-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
       ) : error || !p ? (
         <div className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">Entry not found.</div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-[200px_1fr]">
-          <div>
-            {p.imageUrl ? (
-              <img src={p.imageUrl} alt={p.displayName} className="w-full rounded-lg border border-border object-cover" />
-            ) : (
-              <div className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground/60">
-                <KindIcon kind={p.kind} className="h-12 w-12" />
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => review.mutate()}
-              disabled={review.isPending || p.reviewState === 'checked'}
-              className="mt-3 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
-              title="Closes the case: sets the check mark, as the 4D mask does"
-            >
-              <CheckCircle2 className="h-4 w-4" /> {p.reviewState === 'checked' ? 'Checked' : 'Mark as checked'}
-            </button>
-          </div>
-
+        <div>
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold text-foreground">{p.displayName || '—'}</h1>
-            <p className="text-xs text-muted-foreground">{originLine(p)}</p>
-            <p className={cn('text-xs text-muted-foreground', reviewClass(p.reviewState))}>{reviewLine(p)}</p>
+            {/* Header: a small picture beside the name. A picture column of its own
+                stayed empty below the picture for the whole length of the page. */}
+            <div className="flex flex-wrap items-start gap-4">
+              {p.imageUrl ? (
+                <a href={p.imageUrl} target="_blank" rel="noreferrer" title="Open the picture in full size" className="shrink-0">
+                  <img src={p.imageUrl} alt={p.displayName} className="h-24 w-24 rounded-lg border border-border object-cover" />
+                </a>
+              ) : (
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground/60">
+                  <KindIcon kind={p.kind} className="h-8 w-8" />
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <h1 className="text-xl font-semibold text-foreground">{p.displayName || '—'}</h1>
+                <p className="text-xs text-muted-foreground">{originLine(p)}</p>
+                <p className={cn('text-xs text-muted-foreground', reviewClass(p.reviewState))}>{reviewLine(p)}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => review.mutate()}
+                disabled={review.isPending || p.reviewState === 'checked'}
+                className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
+                title="Closes the case: sets the check mark, as the 4D mask does"
+              >
+                <CheckCircle2 className="h-4 w-4" /> {p.reviewState === 'checked' ? 'Checked' : 'Mark as checked'}
+              </button>
+            </div>
 
             {/* the same fields as the 4D mask, with its kind-dependent layout */}
             <dl className="mt-4">
