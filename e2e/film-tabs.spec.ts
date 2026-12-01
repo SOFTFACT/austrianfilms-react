@@ -196,3 +196,47 @@ test('the Web tab: status, window, film list, minutes, IMDB and the web ticks of
   await expect(page.getByLabel('Minutes')).toHaveCount(0)
   await page.getByRole('button', { name: 'Cancel' }).click()
 })
+
+test('the Material tab: images with credit and alternative text, International Press, downloads', async ({ page }) => {
+  await page.goto('/films')
+  await expect(page.getByRole('heading', { name: 'Films' })).toBeVisible()
+  const token = await page.evaluate(() => localStorage.getItem('austrianfilms_token'))
+  const headers = { Authorization: `Bearer ${token}` }
+  // A film with images: the first of the current films that has some.
+  const films = (
+    (await (await page.request.get('/api/v1/fmfilms?actualOnly=true&limit=20', { headers })).json()) as { data: { id: string }[] }
+  ).data
+  let id = ''
+  let images = 0
+  for (const f of films) {
+    images = ((await (await page.request.get(`/api/v1/film-images?fm_filme_id=${f.id}`, { headers })).json()) as { data: unknown[] }).data
+      .length
+    if (images > 0) {
+      id = f.id
+      break
+    }
+  }
+  expect(id, 'no film with images among the first 20').not.toBe('')
+  const downloads = ((await (await page.request.get(`/api/v1/fmfilms/${id}:downloads`, { headers })).json()) as { data: unknown[] }).data
+    .length
+
+  await page.goto(`/films/${id}`)
+  await page.getByRole('tab', { name: 'Material' }).click()
+  const list = page.getByRole('list', { name: 'Images' })
+  await expect(list.getByRole('listitem')).toHaveCount(images, { timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'International Press' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: `Downloads (${downloads})` })).toBeVisible()
+  // Viewing: nothing to change.
+  await expect(page.getByLabel('Add images')).toHaveCount(0)
+  await expect(page.getByLabel('Credit of image 1')).toHaveCount(0)
+
+  // Editing: every image with its controls, the press text as a field. Nothing is clicked.
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await expect(page.getByLabel('Add images')).toHaveCount(1)
+  await expect(page.getByLabel('Credit of image 1')).toBeVisible()
+  await expect(page.getByLabel('Alternative text of image 1')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Move image 1 forward' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Remove image 1' })).toBeEnabled()
+  await expect(page.getByLabel('International Press')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+})

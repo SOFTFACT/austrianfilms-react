@@ -78,6 +78,8 @@ export interface Film {
   premiereO?: string
   /** AT Theatrical Release Info. */
   kinostartONew?: string
+  /** "International Press" of the Material tab. */
+  info?: string
   worldSalesVisibleFrom?: string
   worldSalesVisibleTo?: string
   audience_ORF?: number
@@ -116,8 +118,19 @@ export interface FilmImage {
   mediaTypeName: string
   sort_order: number
   credit: string
+  /** Alternative text of the image on the website; belongs to this film's row. */
+  altText: string
   imageUrl: string
   imageUrlNatural: string
+}
+
+/** One download of a film (GET /fmfilms/:id:downloads) - press material, by category then name. */
+export interface FilmDownload {
+  id: string
+  name: string
+  category: string
+  file: string
+  description: string
 }
 
 /** One award of a film (GET /awards?filmId=…). */
@@ -296,7 +309,7 @@ export const AF_STATUS: { value: number; label: string; date: FilmDateKey; info:
 /** The fields of the Film tab by type, as FMFilmsController._filmTabFields lists them (plus colour). */
 export const FILM_TEXT_KEYS = [
   'germanTitle', 'linkAfc', 'colour', 'afStatusProjectInfo', 'erstgesprach', 'afStatusBasicServiceInfo', 'afStatusYesInfo',
-  'afStatusBasicServiceOutInfo', 'abschied', 'afStatusNoInfo', 'urauffuhrung', 'premiereO', 'kinostartONew',
+  'afStatusBasicServiceOutInfo', 'abschied', 'afStatusNoInfo', 'urauffuhrung', 'premiereO', 'kinostartONew', 'info',
 ] as const
 export const FILM_DATE_KEYS = [
   'afStatusProjectDate', 'afStatusComingDate', 'afStatusBasicServiceDate', 'afStatusYesDate', 'afStatusBasicServiceOutDate',

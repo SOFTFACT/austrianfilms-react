@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { ExternalLink, Loader2 } from 'lucide-react'
-import { getFilmAwards, getFilmImages } from '../api/films'
+import { useState, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, ArrowRight, ExternalLink, Loader2, Plus, X } from 'lucide-react'
+import { getFilmAwards, getFilmDownloads, getFilmImages, removeFilmImage, updateFilmImage, uploadFilmImage } from '../api/films'
 import { getItineraries } from '../api/itineraries'
 import { formatDate } from '../lib/format'
 import { cn } from '../lib/utils'
@@ -257,34 +257,282 @@ function FilmCreditsWebSection({ filmId, editable }: { filmId: string; editable:
   )
 }
 
-export function FilmMaterialTab({ film }: { film: Film }) {
-  const images = useQuery({ queryKey: ['film', film.id, 'images'], queryFn: () => getFilmImages(film.id) })
+const imageInput = 'w-full rounded border border-border bg-card px-1.5 py-1 text-xs outline-none focus:border-ring'
+
+/**
+ * The Material tab (4D: images with credit and alternative text,
+ * "International Press", downloads). Images are rows of their own: adding,
+ * removing, moving and the texts save at once, as in the 4D mask.
+ * International Press is a field of the film and waits for "Save".
+ */
+export function FilmMaterialTab({
+  film,
+  edit,
+  press,
+  setPress,
+}: {
+  film: Film
+  edit: boolean
+  press: string
+  setPress: (v: string) => void
+}) {
+  const qc = useQueryClient()
+  const key = ['film', film.id, 'images']
+  const images = useQuery({ queryKey: key, queryFn: () => getFilmImages(film.id) })
+  const downloads = useQuery({ queryKey: ['film', film.id, 'downloads'], queryFn: () => getFilmDownloads(film.id) })
+  const [busy, setBusy] = useState('')
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
+  const list = images.data ?? []
+
+  /** Runs one write, then reads the list again; the film itself too, its poster is the first image. */
+  async function run(what: string, done: string, work: () => Promise<unknown>) {
+    setBusy(what)
+    setMessage(null)
+    try {
+      await work()
+      setMessage({ text: done, error: false })
+    } catch (err) {
+      const e = err as { problem?: { detail?: string; title?: string } }
+      setMessage({ text: e.problem?.detail || e.problem?.title || `Could not save: ${what}.`, error: true })
+    } finally {
+      await qc.invalidateQueries({ queryKey: key })
+      await qc.invalidateQueries({ queryKey: ['film', film.id], exact: true })
+      setBusy('')
+    }
+  }
+
+  const add = (files: File[]) =>
+    run('upload', `${files.length} image${files.length === 1 ? '' : 's'} added.`, async () => {
+      let next = list.reduce((max, img) => Math.max(max, img.sort_order ?? 0), list.length)
+      for (const file of files) await uploadFilmImage(film.id, file, ++next)
+    })
+
+  /** Moves an image one place; every row gets its place number, so rows without one are placed too. */
+  const move = (index: number, by: -1 | 1) =>
+    run('order', 'Order saved.', async () => {
+      const order = [...list]
+      const [img] = order.splice(index, 1)
+      order.splice(index + by, 0, img)
+      for (const [i, row] of order.entries()) {
+        if (row.sort_order !== i + 1) await updateFilmImage(row.film_bilder_id, { sort_order: i + 1 })
+      }
+    })
+
   return (
-    <Block title="Images" count={images.data?.length}>
-      {images.isLoading ? (
-        <Loading />
-      ) : images.error ? (
-        <Failed what="the images" />
-      ) : !images.data?.length ? (
-        <p className="text-sm text-muted-foreground">No images.</p>
-      ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Images">
-          {images.data.map((img, i) => (
-            <li key={img.film_bilder_id} className="overflow-hidden rounded-lg border border-border">
-              <a href={img.imageUrlNatural} target="_blank" rel="noreferrer">
-                <img src={img.imageUrl} alt="" loading="lazy" className="aspect-video w-full object-cover" />
-              </a>
-              <div className="flex items-baseline justify-between gap-2 px-2 py-1.5 text-xs text-muted-foreground">
-                <span className="truncate" title={img.credit}>
-                  {img.credit ? `© ${img.credit}` : 'no credit'}
-                </span>
-                <span className="shrink-0 tabular-nums">{i + 1}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Block>
+    <div className="space-y-4">
+      <Block title="Images" count={images.data?.length}>
+        {images.isLoading ? (
+          <Loading />
+        ) : images.error ? (
+          <Failed what="the images" />
+        ) : list.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No images.</p>
+        ) : (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Images">
+            {list.map((img, i) => (
+              <li key={img.film_bilder_id} className="overflow-hidden rounded-lg border border-border" aria-label={`Image ${i + 1}`}>
+                <a href={img.imageUrlNatural} target="_blank" rel="noreferrer">
+                  <img src={img.imageUrl} alt={img.altText} loading="lazy" className="aspect-video w-full object-cover" />
+                </a>
+                {edit ? (
+                  <div className="space-y-1.5 p-2">
+                    <div className="flex items-center gap-1">
+                      <span className="mr-auto text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+                      <button
+                        type="button"
+                        title="Move forward"
+                        aria-label={`Move image ${i + 1} forward`}
+                        disabled={i === 0 || busy !== ''}
+                        onClick={() => move(i, -1)}
+                        className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Move back"
+                        aria-label={`Move image ${i + 1} back`}
+                        disabled={i === list.length - 1 || busy !== ''}
+                        onClick={() => move(i, 1)}
+                        className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                      <RemoveImageButton
+                        label={`image ${i + 1}`}
+                        disabled={busy !== ''}
+                        onConfirm={() =>
+                          run('remove', 'Image removed from the film; the file stays in the media library.', () =>
+                            removeFilmImage(img.film_bilder_id),
+                          )
+                        }
+                      />
+                    </div>
+                    <input
+                      aria-label={`Credit of image ${i + 1}`}
+                      placeholder="Credit"
+                      title="The credit belongs to the file in the media library - it changes wherever the file is used"
+                      defaultValue={img.credit}
+                      onBlur={(e) =>
+                        e.target.value !== img.credit &&
+                        run('credit', 'Credit saved.', () => updateFilmImage(img.film_bilder_id, { credit: e.target.value }))
+                      }
+                      className={imageInput}
+                    />
+                    <textarea
+                      aria-label={`Alternative text of image ${i + 1}`}
+                      placeholder="Alternative text"
+                      rows={2}
+                      defaultValue={img.altText}
+                      onBlur={(e) =>
+                        e.target.value !== img.altText &&
+                        run('alternative text', 'Alternative text saved.', () =>
+                          updateFilmImage(img.film_bilder_id, { altText: e.target.value }),
+                        )
+                      }
+                      className={imageInput}
+                    />
+                  </div>
+                ) : (
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate" title={img.credit}>
+                        {img.credit ? `© ${img.credit}` : 'no credit'}
+                      </span>
+                      <span className="shrink-0 tabular-nums">{i + 1}</span>
+                    </div>
+                    {img.altText && (
+                      <div className="mt-0.5 line-clamp-2" title={img.altText}>
+                        {img.altText}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {edit && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-3">
+            <label
+              className={cn(
+                'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted',
+                busy !== '' && 'pointer-events-none opacity-50',
+              )}
+            >
+              {busy === 'upload' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+              Add images
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                aria-label="Add images"
+                onChange={(e) => {
+                  const files = [...(e.target.files ?? [])]
+                  e.target.value = ''
+                  if (files.length > 0) void add(files)
+                }}
+              />
+            </label>
+            <span className="text-xs text-muted-foreground">
+              Images are saved immediately – Cancel does not undo them. The first image is the poster of the film.
+            </span>
+          </div>
+        )}
+        {edit && message && (
+          <p className={cn('mt-2 text-sm', message.error ? 'text-destructive' : 'text-muted-foreground')}>{message.text}</p>
+        )}
+      </Block>
+
+      <Block title="International Press">
+        {edit ? (
+          <textarea
+            aria-label="International Press"
+            value={press}
+            onChange={(e) => setPress(e.target.value)}
+            rows={4}
+            className={fieldClass}
+          />
+        ) : (
+          <p className="whitespace-pre-line text-sm text-foreground">{press || '—'}</p>
+        )}
+      </Block>
+
+      <Block title="Downloads" count={downloads.data?.length}>
+        {downloads.isLoading ? (
+          <Loading />
+        ) : downloads.error ? (
+          <Failed what="the downloads" />
+        ) : !downloads.data?.length ? (
+          <p className="text-sm text-muted-foreground">No downloads.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] border-collapse text-sm" aria-label="Downloads">
+              <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-1.5 font-semibold">Name</th>
+                  <th className="px-2 py-1.5 font-semibold">Category</th>
+                  <th className="px-2 py-1.5 font-semibold">Description</th>
+                  <th className="px-2 py-1.5 font-semibold">File</th>
+                </tr>
+              </thead>
+              <tbody>
+                {downloads.data.map((d) => (
+                  <tr key={d.id} className="border-t border-border">
+                    <td className="px-2 py-1.5 font-medium text-foreground">{d.name}</td>
+                    <td className="px-2 py-1.5 text-muted-foreground">{d.category}</td>
+                    <td className="px-2 py-1.5 text-muted-foreground">{d.description}</td>
+                    <td className="px-2 py-1.5 text-xs text-muted-foreground">{d.file}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {edit && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Downloads (press kits up to 1 GB) are added and changed in the 4D mask for now.
+          </p>
+        )}
+      </Block>
+    </div>
+  )
+}
+
+/** Remove with an inline second step instead of a browser dialog. */
+function RemoveImageButton({ label, disabled, onConfirm }: { label: string; disabled: boolean; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) {
+    return (
+      <button
+        type="button"
+        title={`Remove ${label}`}
+        aria-label={`Remove ${label}`}
+        disabled={disabled}
+        onClick={() => setAsking(true)}
+        className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-1 text-xs">
+      <button
+        type="button"
+        onClick={() => {
+          setAsking(false)
+          onConfirm()
+        }}
+        className="rounded bg-destructive px-1.5 py-0.5 font-medium text-destructive-foreground hover:bg-destructive/90"
+      >
+        Remove
+      </button>
+      <button type="button" onClick={() => setAsking(false)} className="rounded px-1.5 py-0.5 hover:bg-muted">
+        Keep
+      </button>
+    </span>
   )
 }
 

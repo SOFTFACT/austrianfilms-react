@@ -27,12 +27,14 @@ function FilmTabFrame({
   onTab,
   filmTab,
   webTab,
+  materialTab,
 }: {
   film: Film
   tab: FilmTab
   onTab: (t: FilmTab) => void
   filmTab: ReactNode
   webTab: ReactNode
+  materialTab: ReactNode
 }) {
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as FilmTab)}>
@@ -45,9 +47,7 @@ function FilmTabFrame({
       </TabsList>
       <TabsContent value="Film">{filmTab}</TabsContent>
       <TabsContent value="Web">{webTab}</TabsContent>
-      <TabsContent value="Material">
-        <FilmMaterialTab film={film} />
-      </TabsContent>
+      <TabsContent value="Material">{materialTab}</TabsContent>
       <TabsContent value="Festivals">
         <FilmFestivalsTab film={film} />
       </TabsContent>
@@ -87,6 +87,7 @@ function FilmEditView({ film, onDone, tab, onTab }: { film: Film; onDone: () => 
         film={film}
         tab={tab}
         onTab={onTab}
+        materialTab={<FilmMaterialTab film={film} edit press={f.tab.values.info} setPress={(v) => f.setValue('info', v)} />}
         webTab={
           <FilmWebTab
             film={film}
@@ -127,6 +128,7 @@ function FilmReadView({ film, tab, onTab }: { film: Film; tab: FilmTab; onTab: (
         film={film}
         tab={tab}
         onTab={onTab}
+        materialTab={<FilmMaterialTab film={film} edit={false} press={film.info ?? ''} setPress={noop} />}
         webTab={
           <FilmWebTab
             film={film}

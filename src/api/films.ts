@@ -1,5 +1,16 @@
 import { apiFetch } from '@softfact/api4d-react'
-import type { CompanyRole, CreditRole, Film, FilmAward, FilmCredit, FilmFilters, FilmImage, FilmLanguage, Paginated } from '../types/film'
+import type {
+  CompanyRole,
+  CreditRole,
+  Film,
+  FilmAward,
+  FilmCredit,
+  FilmDownload,
+  FilmFilters,
+  FilmImage,
+  FilmLanguage,
+  Paginated,
+} from '../types/film'
 
 function toQuery(f: FilmFilters): string {
   const p = new URLSearchParams()
@@ -155,4 +166,41 @@ export function getFilmLanguages(id: string): Promise<FilmLanguage[]> {
 /** Sets the complete set of ticked languages and returns the list as it then stands. */
 export function setFilmLanguages(id: string, languageIds: string[]): Promise<FilmLanguage[]> {
   return apiFetch<{ data: FilmLanguage[] }>(`/fmfilms/${id}:languages`, { method: 'PUT', body: JSON.stringify({ languageIds }) }).then((r) => r.data)
+}
+
+/** Reads a file as base64 without the "data:…;base64," prefix. */
+function fileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''))
+    reader.onerror = () => reject(reader.error ?? new Error('The file could not be read.'))
+    reader.readAsDataURL(file)
+  })
+}
+
+/** Adds an image to a film; the file goes into the media library. `sortOrder` places it in the list. */
+export async function uploadFilmImage(filmId: string, file: File, sortOrder: number): Promise<FilmImage> {
+  const res = await apiFetch<{ data: FilmImage }>('/film-images', {
+    method: 'POST',
+    body: JSON.stringify({
+      fm_filme_id: filmId,
+      sort_order: sortOrder,
+      file: { fileName: file.name, base64Content: await fileAsBase64(file), contentType: file.type || 'image/jpeg' },
+    }),
+  })
+  return res.data
+}
+
+/** Position, credit (kept with the library file) and alternative text of one image row. */
+export function updateFilmImage(imageId: string, body: { sort_order?: number; credit?: string; altText?: string }): Promise<unknown> {
+  return apiFetch(`/film-images/${imageId}`, { method: 'PATCH', body: JSON.stringify(body) })
+}
+
+/** Takes the image off the film. The file stays in the media library. */
+export function removeFilmImage(imageId: string): Promise<void> {
+  return apiFetch<void>(`/film-images/${imageId}`, { method: 'DELETE' })
+}
+
+export function getFilmDownloads(id: string): Promise<FilmDownload[]> {
+  return apiFetch<{ data: FilmDownload[] }>(`/fmfilms/${id}:downloads`).then((r) => r.data)
 }
