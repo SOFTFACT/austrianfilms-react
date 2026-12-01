@@ -71,7 +71,6 @@ function partyDetailFields(p: PartyRow): DetailField[] {
     { label: 'Links', value: String(p.linkCount) },
     { label: 'Checked', value: checkedDate(p) },
     { label: 'Modified', value: formatDate(p.modifiedAt) },
-    { label: 'ID', value: <span className="font-mono text-xs text-muted-foreground">{p.id}</span> },
   ]
 }
 

@@ -52,7 +52,6 @@ function itineraryDetailFields(i: Itinerary): DetailField[] {
     { label: 'Award', value: i.award },
     { label: 'Place', value: i.city || i.ort },
     { label: 'Record date', value: i.datum ? formatDate(i.datum) : '' },
-    { label: 'ID', value: <span className="font-mono text-xs text-muted-foreground">{i.id}</span> },
     { label: 'Σ Note Intern', value: i.noteIntern, full: true },
     { label: 'Σ Note Extern', value: i.noteExtern, full: true },
   ]

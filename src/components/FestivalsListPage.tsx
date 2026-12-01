@@ -48,7 +48,6 @@ function festivalDetailFields(f: Festival): DetailField[] {
     { label: 'Checked', value: CHECKS.filter((c) => c.value(f)).map((c) => c.tip.replace(/^Has the | been checked\?$/g, '')).join(', ') },
     { label: 'Place', value: f.ort },
     { label: 'Year', value: f.jahr || '' },
-    { label: 'ID', value: <span className="font-mono text-xs text-muted-foreground">{f.id}</span> },
   ]
 }
 

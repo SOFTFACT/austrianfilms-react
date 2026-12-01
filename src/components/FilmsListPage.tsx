@@ -33,7 +33,6 @@ function filmDetailFields(f: Film): DetailField[] {
     { label: 'Production', value: f.produktionFull || f.produktion },
     { label: 'Genre', value: f.filmgenre || f.genreText },
     { label: 'Source', value: f.sourceJART ? 'JART' : '' },
-    { label: 'ID', value: <span className="font-mono text-xs text-muted-foreground">{f.id}</span> },
   ]
 }
 

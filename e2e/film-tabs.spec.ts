@@ -88,6 +88,9 @@ test('the film list offers neither Contact nor Category', async ({ page }) => {
   const detail = page.getByTestId('row-inline-detail')
   await expect(detail.getByText('Production', { exact: true })).toBeVisible()
   await expect(detail.getByText('Category', { exact: true })).toHaveCount(0)
+  // No record id in the expanded row: the UUID tells the user nothing.
+  await expect(detail.getByText('ID', { exact: true })).toHaveCount(0)
+  await expect(detail.getByText(/\b[0-9A-F]{32}\b/)).toHaveCount(0)
   await expect(detail.getByText('Contact', { exact: true })).toHaveCount(0)
 })
 
