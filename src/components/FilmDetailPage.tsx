@@ -123,7 +123,7 @@ function FilmEditView({ film, onDone }: { film: Film; onDone: () => void }) {
           </div>
 
           <div className="mt-4 rounded-lg border border-border bg-card p-4">
-            <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">AFC Supervision</div>
+            <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Supervision</div>
             <EditField label="Contact" value={form.betreuung} onChange={f('betreuung')} />
           </div>
 
@@ -251,7 +251,7 @@ export function FilmDetailPage() {
 
             {(film.betreuung || film.betreuungsjahr) && (
               <div className="mt-4 rounded-lg border border-border bg-card p-4">
-                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">AFC Supervision</div>
+                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Supervision</div>
                 <dl>
                   <Field label="Contact" value={film.betreuung} />
                   <Field label="Supervision year" value={film.betreuungsjahr || ''} />
