@@ -36,6 +36,27 @@ export interface FilmFormState {
  * value of its radio group. Edited on the film page only - New film does not
  * send them.
  */
+/** The fields of the Web tab that the form saves: status, window (as dates), list and IMDB id. */
+export interface FilmWebState {
+  status: string
+  list: string
+  /** "YYYY-MM-DD" or "". */
+  from: string
+  to: string
+  imdbId: string
+}
+
+export function initWebState(film?: Film): FilmWebState {
+  return {
+    status: film?.webStatusCode ?? 'hidden',
+    list: film?.webListCode ?? 'none',
+    // Stored as GMT timestamps; the day is what the mask shows and takes.
+    from: (film?.webVisibleFrom ?? '').slice(0, 10),
+    to: (film?.webVisibleTo ?? '').slice(0, 10),
+    imdbId: film?.imdbId ?? '',
+  }
+}
+
 export interface FilmTabState {
   values: Record<FilmTextKey | FilmDateKey | FilmNumberKey, string>
   flags: Record<FilmFlagKey, boolean>
@@ -75,6 +96,8 @@ export function useFilmForm(film: Film | undefined, onSaved: () => void) {
   const qc = useQueryClient()
   const [form, setForm] = useState<FilmFormState>(() => initState(film))
   const [tab, setTab] = useState<FilmTabState>(() => initTabState(film))
+  const [web, setWebState] = useState<FilmWebState>(() => initWebState(film))
+  const setWeb = (key: keyof FilmWebState, value: string) => setWebState((w) => ({ ...w, [key]: value }))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -109,6 +132,15 @@ export function useFilmForm(film: Film | undefined, onSaved: () => void) {
       }
       numbers[k] = n
     }
+    const imdbId = web.imdbId.trim()
+    if (imdbId && !/^tt\d{7,10}$/.test(imdbId)) {
+      setError('The IMDB id is "tt" followed by 7 to 10 digits.')
+      return
+    }
+    if (web.from && web.to && web.to < web.from) {
+      setError('"Public until" lies before "Public from".')
+      return
+    }
     setError(null)
     setSaving(true)
     try {
@@ -129,6 +161,13 @@ export function useFilmForm(film: Film | undefined, onSaved: () => void) {
         for (const k of [...FILM_TEXT_KEYS, ...FILM_DATE_KEYS]) body[k] = tab.values[k]
         Object.assign(body, numbers, tab.flags)
         body.afStatus = tab.afStatus
+        // The Web tab. The window is stored as the mask stores it: "from" is
+        // the start of that day, "until" its end, both in GMT (cs.WebStatus).
+        body.webStatus = web.status
+        body.webList = web.list
+        body.webVisibleFrom = web.from ? `${web.from}T00:00:00.000Z` : null
+        body.webVisibleTo = web.to ? `${web.to}T23:59:59.999Z` : null
+        body.imdbId = imdbId
       }
       if (film) {
         await updateFilm(film.id, body)
@@ -145,5 +184,5 @@ export function useFilmForm(film: Film | undefined, onSaved: () => void) {
     }
   }
 
-  return { form, set, tab, setValue, setFlag, setAfStatus, submit, saving, error }
+  return { form, set, tab, setValue, setFlag, setAfStatus, web, setWeb, submit, saving, error }
 }

@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2, Pencil, Trash2, X, Check } from 'lucide-react'
 import { useFilm } from '../hooks/useFilms'
-import { initState, initTabState, useFilmForm } from '../hooks/useFilmForm'
+import { initState, initTabState, initWebState, useFilmForm } from '../hooks/useFilmForm'
 import { deleteFilm } from '../api/films'
 import type { Film } from '../types/film'
 import { FilmFilmTab } from './FilmFilmTab'
@@ -21,7 +21,19 @@ type FilmTab = (typeof FILM_TABS)[number]
  * passes the content of the "Film" tab (fields or inputs), the other tabs are
  * the same in both modes.
  */
-function FilmTabFrame({ film, tab, onTab, filmTab }: { film: Film; tab: FilmTab; onTab: (t: FilmTab) => void; filmTab: ReactNode }) {
+function FilmTabFrame({
+  film,
+  tab,
+  onTab,
+  filmTab,
+  webTab,
+}: {
+  film: Film
+  tab: FilmTab
+  onTab: (t: FilmTab) => void
+  filmTab: ReactNode
+  webTab: ReactNode
+}) {
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as FilmTab)}>
       <TabsList variant="line" className="mb-3 border-b border-border" aria-label="Film sections">
@@ -32,9 +44,7 @@ function FilmTabFrame({ film, tab, onTab, filmTab }: { film: Film; tab: FilmTab;
         ))}
       </TabsList>
       <TabsContent value="Film">{filmTab}</TabsContent>
-      <TabsContent value="Web">
-        <FilmWebTab film={film} />
-      </TabsContent>
+      <TabsContent value="Web">{webTab}</TabsContent>
       <TabsContent value="Material">
         <FilmMaterialTab film={film} />
       </TabsContent>
@@ -77,6 +87,16 @@ function FilmEditView({ film, onDone, tab, onTab }: { film: Film; onDone: () => 
         film={film}
         tab={tab}
         onTab={onTab}
+        webTab={
+          <FilmWebTab
+            film={film}
+            edit
+            web={f.web}
+            setWeb={f.setWeb}
+            minutes={f.form.runningTime}
+            setMinutes={(v) => f.set('runningTime', v)}
+          />
+        }
         filmTab={
           <FilmFilmTab
             film={film}
@@ -107,6 +127,16 @@ function FilmReadView({ film, tab, onTab }: { film: Film; tab: FilmTab; onTab: (
         film={film}
         tab={tab}
         onTab={onTab}
+        webTab={
+          <FilmWebTab
+            film={film}
+            edit={false}
+            web={initWebState(film)}
+            setWeb={noop}
+            minutes={initState(film).runningTime}
+            setMinutes={noop}
+          />
+        }
         filmTab={
           <FilmFilmTab
             film={film}

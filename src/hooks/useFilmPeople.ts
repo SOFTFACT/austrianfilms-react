@@ -8,6 +8,7 @@ import {
   getFilmLanguages,
   removeFilmCompany,
   removeFilmCredit,
+  setFilmCreditWeb,
   setFilmLanguages,
   updateFilmCompany,
 } from '../api/films'
@@ -115,5 +116,14 @@ export function useSetFilmLanguages(filmId: string | undefined) {
     },
     onSuccess: (list) => qc.setQueryData(['film', filmId, 'languages'], list),
     onError: () => qc.invalidateQueries({ queryKey: ['film', filmId, 'languages'] }),
+  })
+}
+
+/** The "Web" tick of a credit on the Web tab; saves at once, as in the 4D mask. */
+export function useSetFilmCreditWeb(filmId: string | undefined) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { creditId: string; webVisible: boolean }) => setFilmCreditWeb(filmId!, v.creditId, v.webVisible),
+    onSuccess: (res) => qc.setQueryData(['film', filmId, 'credits'], res.data),
   })
 }

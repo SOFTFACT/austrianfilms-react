@@ -216,9 +216,8 @@ export function FilmFilmTab({ film, edit, form, tab, set, setValue, setFlag, set
               </label>
             ))}
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_120px]">
+          <div className="mt-3">
             <TextField label="Genre" value={form.filmgenre} onChange={(x) => set('filmgenre', x)} edit={edit} />
-            <TextField label="Minutes" type="number" value={form.runningTime} onChange={(x) => set('runningTime', x)} edit={edit} />
           </div>
         </Block>
         <Block title="Links">

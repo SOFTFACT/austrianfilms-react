@@ -99,8 +99,10 @@ export interface Film {
   webVisibility?: string
   webVisibleFrom?: string | null
   webVisibleTo?: string | null
-  /** 'none' | 'coming' | 'new' | 'archive' (cs.WebList). */
+  /** 'none' | 'coming-soon' | 'new-films' | 'archive' (cs.WebList). */
   webListCode?: string
+  /** IMDB id, "tt" plus digits, or "". */
+  imdbId?: string
   /** Synopsis as stored: HTML. */
   webSynopsis?: string
   webSynopsisDe?: string
@@ -144,6 +146,8 @@ export interface FilmCredit {
   /** Readable role name ("Director", "Cast", …). */
   role: string
   sortValue: number
+  /** The "Web" tick: only a ticked credit is on the website. */
+  webVisible: boolean
 }
 
 /** A company linked to a film in a role (film_contact_rel). */
@@ -307,3 +311,17 @@ export type FilmTextKey = (typeof FILM_TEXT_KEYS)[number]
 export type FilmDateKey = (typeof FILM_DATE_KEYS)[number]
 export type FilmNumberKey = (typeof FILM_NUMBER_KEYS)[number]
 export type FilmFlagKey = (typeof FILM_FLAG_KEYS)[number]
+
+/** Who may see the film on the website (cs.WebStatus), in the order of the 4D mask. */
+export const WEB_STATUSES: { code: string; label: string }[] = [
+  { code: 'hidden', label: 'Hidden (editors see a preview)' },
+  { code: 'public', label: 'Public' },
+]
+
+/** The film lists of the website (cs.WebList), in the order of the 4D mask. */
+export const WEB_LISTS: { code: string; label: string }[] = [
+  { code: 'none', label: 'Not in a list' },
+  { code: 'coming-soon', label: 'Coming Soon' },
+  { code: 'new-films', label: 'New Films' },
+  { code: 'archive', label: 'Archive' },
+]

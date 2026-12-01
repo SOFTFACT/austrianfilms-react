@@ -154,3 +154,42 @@ test('the Film tab lists the languages and the distributors of the film', async 
   await expect(table.locator('tbody tr').first().getByRole('combobox')).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
 })
+
+test('the Web tab: status, window, film list, minutes, IMDB and the web ticks of the credits', async ({ page }) => {
+  const { id } = await openFilmWithItinerary(page)
+  const token = await page.evaluate(() => localStorage.getItem('austrianfilms_token'))
+  const credits = (
+    (await (await page.request.get(`/api/v1/fmfilms/${id}:credits`, { headers: { Authorization: `Bearer ${token}` } })).json()) as {
+      data: { webVisible: boolean }[]
+    }
+  ).data
+
+  await page.getByRole('tab', { name: 'Web' }).click()
+  const status = page.getByRole('radiogroup', { name: 'Who may see this film' })
+  expect(await status.locator('label').allTextContents()).toEqual(['Hidden (editors see a preview)', 'Public'])
+  const lists = page.getByRole('radiogroup', { name: 'Film list on the website' })
+  expect(await lists.locator('label').allTextContents()).toEqual(['Not in a list', 'Coming Soon', 'New Films', 'Archive'])
+  // Exactly one of each is chosen, and nothing can be changed while viewing.
+  await expect(status.getByRole('radio', { checked: true })).toHaveCount(1)
+  await expect(lists.getByRole('radio', { checked: true })).toHaveCount(1)
+  await expect(lists.getByRole('radio').first()).toBeDisabled()
+  if (credits.length > 0) {
+    const ticks = page.getByRole('table', { name: 'Credits on the website' }).getByRole('checkbox')
+    await expect(ticks).toHaveCount(credits.length)
+    await expect(page.getByRole('table', { name: 'Credits on the website' }).getByRole('checkbox', { checked: true })).toHaveCount(
+      credits.filter((c) => c.webVisible).length,
+    )
+    await expect(ticks.first()).toBeDisabled()
+  }
+
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await expect(lists.getByRole('radio').first()).toBeEnabled()
+  await expect(page.getByLabel('Public from')).toHaveAttribute('type', 'date')
+  await expect(page.getByLabel('IMDB')).toBeVisible()
+  await expect(page.getByLabel('Minutes')).toBeVisible()
+  // Minutes are a field of the Web tab, as in the 4D mask - not of the Film tab.
+  await page.getByRole('tab', { name: 'Film', exact: true }).click()
+  await expect(page.getByLabel('Original title')).toBeVisible()
+  await expect(page.getByLabel('Minutes')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+})

@@ -94,6 +94,11 @@ export function removeFilmCredit(filmId: string, creditId: string): Promise<{ da
   return apiFetch(`/fmfilms/${filmId}:credits`, { method: 'DELETE', body: JSON.stringify({ creditId }) })
 }
 
+/** Sets the "Web" tick of one credit; answers the credit list as it then stands. */
+export function setFilmCreditWeb(filmId: string, creditId: string, webVisible: boolean): Promise<{ data: FilmCredit[] }> {
+  return apiFetch(`/fmfilms/${filmId}:credits`, { method: 'PUT', body: JSON.stringify({ creditId, webVisible }) })
+}
+
 export function getCreditRoles(): Promise<{ data: CreditRole[] }> {
   return apiFetch<{ data: CreditRole[] }>('/fmfilms:creditroles')
 }
