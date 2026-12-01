@@ -129,7 +129,7 @@ export function ItinerariesListPage() {
   const debouncedSearch = useDebounce(search, 300)
   const [showFilters, setShowFilters] = useState(false)
   const [showNew, setShowNew] = useState(false)
-  const [sort, setSort] = useState<SortState>({ field: 'von', order: 'desc' })
+  const [sort, setSort] = useState<SortState>({ field: 'von', order: 'asc' })
   const toggleSort = (field: string) => setSort((s) => nextSort(s, field))
   const { filters, update, clear, activeCount } = useItineraryFilters()
   const { isExpanded, toggle, expandAll, collapseAll } = useExpandableRows()

@@ -88,8 +88,6 @@ export function NewItineraryModal({ onClose, film: fixedFilm, onCreated }: { onC
   const [festival, setFestival] = useState<Picked | null>(null)
   const [statusExtern, setStatusExtern] = useState('')
   const [land, setLand] = useState('')
-  const [von, setVon] = useState('')
-  const [bis, setBis] = useState('')
   const [sektion, setSektion] = useState('')
   const [statusInfo, setStatusInfo] = useState('')
   const [screeningFee, setScreeningFee] = useState('')
@@ -111,13 +109,12 @@ export function NewItineraryModal({ onClose, film: fixedFilm, onCreated }: { onC
         fk_festival: festival.id,
         statusExtern: statusExtern || undefined,
         land: land || undefined,
-        von: von || undefined,
-        bis: bis || undefined,
         sektion: sektion || undefined,
         statusInfo: statusInfo || undefined,
         screeningFee: screeningFee || undefined,
-        notesPublic: notesPublic || undefined,
-        notesInternal: notesInternal || undefined,
+        // the names the API delivers; they go into the first history line
+        noteExtern: notesPublic || undefined,
+        noteIntern: notesInternal || undefined,
       }
       await createItinerary(body)
       await qc.invalidateQueries({ queryKey: ['itineraries'] })
@@ -185,14 +182,6 @@ export function NewItineraryModal({ onClose, film: fixedFilm, onCreated }: { onC
               <input value={land} onChange={(e) => setLand(e.target.value)} className="w-full rounded-lg border border-border px-2 py-2 text-sm" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">From</label>
-              <input type="date" value={von} onChange={(e) => setVon(e.target.value)} className="w-full rounded-lg border border-border px-2 py-2 text-sm" />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">To</label>
-              <input type="date" value={bis} onChange={(e) => setBis(e.target.value)} className="w-full rounded-lg border border-border px-2 py-2 text-sm" />
-            </div>
-            <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Section</label>
               <input value={sektion} onChange={(e) => setSektion(e.target.value)} className="w-full rounded-lg border border-border px-2 py-2 text-sm" />
             </div>
@@ -207,11 +196,11 @@ export function NewItineraryModal({ onClose, film: fixedFilm, onCreated }: { onC
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Public notes</label>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Note Extern</label>
             <textarea value={notesPublic} onChange={(e) => setNotesPublic(e.target.value)} rows={2} className="w-full rounded-lg border border-border px-2 py-2 text-sm" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Internal notes</label>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Note Intern</label>
             <textarea value={notesInternal} onChange={(e) => setNotesInternal(e.target.value)} rows={2} className="w-full rounded-lg border border-border px-2 py-2 text-sm" />
           </div>
 

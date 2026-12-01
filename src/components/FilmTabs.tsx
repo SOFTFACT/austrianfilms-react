@@ -545,7 +545,7 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
   const key = ['film', film.id, 'itinerary']
   const itinerary = useQuery({
     queryKey: key,
-    queryFn: () => getItineraries({ filmId: film.id, limit: ITINERARY_LIMIT, sortField: 'von', sortOrder: 'desc' }),
+    queryFn: () => getItineraries({ filmId: film.id, limit: ITINERARY_LIMIT, sortField: 'von', sortOrder: 'asc' }),
   })
   const awards = useQuery({ queryKey: ['film', film.id, 'awards'], queryFn: () => getFilmAwards(film.id) })
   const rows = itinerary.data?.data ?? []

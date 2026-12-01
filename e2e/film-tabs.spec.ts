@@ -263,7 +263,8 @@ test('the Festivals tab while editing: every row with status, premiere marks, se
   await expect(table.getByRole('combobox')).toHaveCount(shown)
   await expect(table.getByRole('checkbox')).toHaveCount(shown * 4)
   await expect(table.getByRole('textbox')).toHaveCount(shown * 2)
-  await expect(table.getByRole('checkbox', { name: /^Done at / })).toHaveCount(shown)
+  // no blank after "at": a row whose festival has no name is labelled "Done at" only
+  await expect(table.getByRole('checkbox', { name: /^Done at/ })).toHaveCount(shown)
   await expect(table.getByRole('button', { name: /^Remove the entry/ })).toHaveCount(shown)
   // The dialog opens with this film fixed, and closes without saving.
   await page.getByRole('button', { name: 'Add festival' }).click()

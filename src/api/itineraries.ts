@@ -42,13 +42,12 @@ export interface NewItineraryBody {
   fk_festival: string
   statusExtern?: string
   land?: string
-  von?: string
-  bis?: string
   sektion?: string
   statusInfo?: string
   screeningFee?: string
-  notesPublic?: string
-  notesInternal?: string
+  /** Notes of the first history line. From and To are the festival's own dates and are not sent. */
+  noteExtern?: string
+  noteIntern?: string
 }
 
 export function createItinerary(body: NewItineraryBody): Promise<{ success: boolean; data?: Itinerary; message?: string }> {
