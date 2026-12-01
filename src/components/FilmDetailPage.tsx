@@ -132,7 +132,6 @@ function FilmEditView({ film, onDone, tab, onTab }: { film: Film; onDone: () => 
               <div className="rounded-lg border border-border bg-card p-4">
                 <EditField label="Production year" value={form.produktionsjahr} onChange={f('produktionsjahr')} type="number" required />
                 <EditField label="Duration (min)" value={form.runningTime} onChange={f('runningTime')} type="number" />
-                <EditField label="Original language" value={form.originalsprache} onChange={f('originalsprache')} />
               </div>
             </div>
 
@@ -270,7 +269,6 @@ export function FilmDetailPage() {
                     <dl>
                       <Field label="Production year" value={film.produktionsjahr || ''} />
                       <Field label="Duration" value={film.runningTime ? `${film.runningTime} min` : ''} />
-                      <Field label="Original language" value={film.originalsprache} />
                     </dl>
                   </div>
                 </div>

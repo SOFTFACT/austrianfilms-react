@@ -113,7 +113,6 @@ export function FilmFormModal({ film, onClose }: { film?: Film; onClose: () => v
             <div className="grid grid-cols-2 gap-3">
               <FieldInput label="Film genre" value={form.filmgenre} onChange={f('filmgenre')} placeholder="e.g. Drama" />
               <FieldInput label="Duration (min)" value={form.runningTime} onChange={f('runningTime')} type="number" placeholder="90" />
-              <FieldInput label="Original language" value={form.originalsprache} onChange={f('originalsprache')} />
               <FieldInput
                 label="Film website"
                 value={form.filmwebsite}

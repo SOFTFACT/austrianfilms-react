@@ -48,7 +48,6 @@ export interface FilmWriteBody {
   filmgenre?: string
   /** Whole minutes; null clears it. */
   runningTime?: number | null
-  originalsprache?: string
   filmwebsite?: string
   bemerkung?: string
 }

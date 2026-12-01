@@ -31,9 +31,7 @@ function filmDetailFields(f: Film): DetailField[] {
     { label: 'Year', value: f.produktionsjahr || '' },
     { label: 'Director', value: f.regie },
     { label: 'Production', value: f.produktionFull || f.produktion },
-    { label: 'Category', value: f.kategorie },
     { label: 'Genre', value: f.filmgenre || f.genreText },
-    { label: 'Contact', value: f.betreuung },
     { label: 'Source', value: f.sourceJART ? 'JART' : '' },
     { label: 'ID', value: <span className="font-mono text-xs text-muted-foreground">{f.id}</span> },
   ]
@@ -48,13 +46,12 @@ const EXPORT_COLUMNS: ExportColumn<Film>[] = [
   { header: 'JART', value: (f) => (f.sourceJART ? 'yes' : '') },
   { header: 'English title', value: (f) => f.englischerTitel },
   { header: 'Genre', value: (f) => f.filmgenre },
-  { header: 'Contact', value: (f) => f.betreuung },
 ]
 
 /**
  * The columns of the 4D list (FILM_LISTBOX_es), in its order: Title,
- * Production, Directors, Year, JART. The picture, English title, Genre and
- * Contact are extras of this list, offered in the column picker.
+ * Production, Directors, Year, JART. The picture, English title and Genre
+ * are extras of this list, offered in the column picker.
  */
 const COLUMNS: DataColumn<Film>[] = [
   {
@@ -85,7 +82,6 @@ const COLUMNS: DataColumn<Film>[] = [
   { key: 'sourceJART', label: 'JART', width: '48px', align: 'center', headerTitle: 'Imported from JART', cell: (f) => (f.sourceJART ? '✓' : '') },
   { key: 'englischerTitel', label: 'English title', width: 'minmax(200px, 1.4fr)', sortField: 'englischerTitel', defaultHidden: true, cell: (f) => f.englischerTitel, title: (f) => f.englischerTitel },
   { key: 'filmgenre', label: 'Genre', width: 'minmax(120px, 1fr)', sortField: 'filmgenre', defaultHidden: true, className: 'text-xs', cell: (f) => f.filmgenre, title: (f) => f.filmgenre },
-  { key: 'betreuung', label: 'Contact', width: 'minmax(120px, 1fr)', sortField: 'betreuung', defaultHidden: true, className: 'text-xs', cell: (f) => f.betreuung, title: (f) => f.betreuung },
 ]
 
 function FilmCard({ f, onClick }: { f: Film; onClick: () => void }) {

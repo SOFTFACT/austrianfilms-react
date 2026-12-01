@@ -67,11 +67,26 @@ test('the tab stays when editing starts and ends; the removed fields are gone', 
   await page.getByRole('tab', { name: 'Film', exact: true }).click()
   // Control: the form is there ...
   await expect(page.getByText('Production year')).toBeVisible()
-  // ... and the three fields that have no place in the 4D mask are not.
-  for (const label of ['Category', 'Format', 'Supervision']) {
+  // ... and the fields that have no place in the 4D mask are not.
+  for (const label of ['Category', 'Format', 'Supervision', 'Original language']) {
     await expect(page.getByText(label, { exact: true })).toHaveCount(0)
   }
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByText('Editing film')).toHaveCount(0)
   await expect(page.getByRole('tab', { name: 'Film', exact: true })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('the film list offers neither Contact nor Category', async ({ page }) => {
+  await page.goto('/films')
+  await expect(page.getByRole('row').nth(1)).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Columns' }).click()
+  // Control: the picker is open and lists an extra column.
+  await expect(page.getByLabel('English title')).toBeVisible()
+  await expect(page.getByLabel('Contact')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('row').nth(1).click()
+  const detail = page.getByTestId('row-inline-detail')
+  await expect(detail.getByText('Production', { exact: true })).toBeVisible()
+  await expect(detail.getByText('Category', { exact: true })).toHaveCount(0)
+  await expect(detail.getByText('Contact', { exact: true })).toHaveCount(0)
 })
