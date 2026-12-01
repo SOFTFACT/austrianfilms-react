@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { Loader2, CheckCircle2, ExternalLink } from 'lucide-react'
+import { Loader2, CheckCircle2, ChevronRight, ExternalLink } from 'lucide-react'
 import { useParty, useUpdateParty, useMarkReviewed } from '../hooks/useParties'
 import { reviewClass } from './partyBits'
 import { KindIcon } from './KindIcon'
@@ -25,6 +25,48 @@ function Section({ title, intro, children }: { title: string; intro?: string; ch
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{title}</h2>
       {intro && <p className="mb-2 text-xs text-muted-foreground">{intro}</p>}
       {children}
+    </section>
+  )
+}
+
+/** Whether a collapsible section is open is a per-browser preference; the page works without the store. */
+function readOpen(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === '1'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * A section that starts folded: the heading is the switch and carries the row
+ * count, so a folded section still says whether there is anything in it.
+ */
+function CollapsibleSection({ title, count, intro, storageKey, children }: { title: string; count: number; intro?: string; storageKey: string; children: ReactNode }) {
+  const [open, setOpen] = useState(() => readOpen(storageKey))
+  const toggle = () => {
+    const next = !open
+    setOpen(next)
+    try {
+      window.localStorage.setItem(storageKey, next ? '1' : '0')
+    } catch {
+      /* private window or blocked storage: the choice lasts for this page only */
+    }
+  }
+  return (
+    <section className="mt-6">
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <button type="button" onClick={toggle} aria-expanded={open} className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-foreground">
+          <ChevronRight className={cn('h-4 w-4 transition-transform', open && 'rotate-90')} />
+          {title} <span className="font-normal">({count})</span>
+        </button>
+      </h2>
+      {open && (
+        <>
+          {intro && <p className="mb-2 text-xs text-muted-foreground">{intro}</p>}
+          {children}
+        </>
+      )}
     </section>
   )
 }
@@ -317,7 +359,7 @@ export function PartyDetailPage() {
               )}
             </Section>
 
-            <Section title="History" intro={historyIntro(p.history.length)}>
+            <CollapsibleSection title="History" count={p.history.length} intro={historyIntro(p.history.length)} storageKey="austrianfilms_party_history_open">
               {p.history.length > 0 && (
                 <Table headers={['When', 'User', 'Source', 'What', 'Detail']}>
                   {p.history.map((h, i) => (
@@ -331,7 +373,7 @@ export function PartyDetailPage() {
                   ))}
                 </Table>
               )}
-            </Section>
+            </CollapsibleSection>
           </div>
         </div>
       )}
