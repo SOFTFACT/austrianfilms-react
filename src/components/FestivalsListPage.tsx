@@ -132,20 +132,22 @@ export function FestivalsListPage() {
           <div>
             {/* Columns and their order are those of the 4D list (Festival_LISTBOX_es):
                 Country · City · Festival · From · To · R. Deadline · F. Deadline · R. ·
-                M · Website · F D N P M. "City" is firmaEngl there, not the place. */}
+                M · Website · F D N P M. "City" is firmaEngl there, not the place.
+                All sixteen show from 1400 px window width; narrower windows drop
+                columns from the right, and the expanded row shows them all. */}
             <div className="flex items-center gap-2 border-b border-border px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">
               <SortHeader label="Country" field="countryCode" sort={sort} onSort={toggleSort} className="w-16 shrink-0" />
-              <SortHeader label="City" field="firmaEngl" sort={sort} onSort={toggleSort} className="hidden w-36 shrink-0 md:flex" />
+              <SortHeader label="City" field="firmaEngl" sort={sort} onSort={toggleSort} className="hidden w-28 shrink-0 min-[1600px]:w-36 md:flex" />
               <SortHeader label="Festival" field="festival" sort={sort} onSort={toggleSort} className="min-w-0 flex-1" />
               <SortHeader label="From" field="von" sort={sort} onSort={toggleSort} className="w-20 shrink-0 justify-end" />
               <SortHeader label="To" field="bis" sort={sort} onSort={toggleSort} className="hidden w-20 shrink-0 justify-end lg:flex" />
-              <SortHeader label="R. Deadline" field="regularDeadline" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 justify-end xl:flex" />
-              <SortHeader label="F. Deadline" field="finalDeadline" sort={sort} onSort={toggleSort} className="hidden w-24 shrink-0 justify-end xl:flex" />
-              <SortHeader label="R." field="rating" sort={sort} onSort={toggleSort} className="hidden w-12 shrink-0 xl:flex" />
-              <span className="hidden w-6 shrink-0 text-center uppercase 2xl:block" title="Is this a market?">M</span>
-              <SortHeader label="Website" field="websiteMain" sort={sort} onSort={toggleSort} className="hidden w-44 shrink-0 2xl:flex" />
+              <SortHeader label="R. Deadline" field="regularDeadline" sort={sort} onSort={toggleSort} className="hidden w-20 shrink-0 min-[1600px]:w-24 justify-end xl:flex" />
+              <SortHeader label="F. Deadline" field="finalDeadline" sort={sort} onSort={toggleSort} className="hidden w-20 shrink-0 min-[1600px]:w-24 justify-end xl:flex" />
+              <SortHeader label="R." field="rating" sort={sort} onSort={toggleSort} className="hidden w-10 shrink-0 xl:flex" />
+              <span className="hidden w-5 shrink-0 text-center uppercase min-[1400px]:block" title="Is this a market?">M</span>
+              <SortHeader label="Website" field="websiteMain" sort={sort} onSort={toggleSort} className="hidden w-32 shrink-0 min-[1600px]:w-44 min-[1400px]:flex" />
               {CHECKS.map((c) => (
-                <span key={c.key} className="hidden w-6 shrink-0 text-center uppercase 2xl:block" title={c.tip}>{c.letter}</span>
+                <span key={c.key} className="hidden w-5 shrink-0 text-center uppercase min-[1400px]:block" title={c.tip}>{c.letter}</span>
               ))}
               <span className="w-5 shrink-0" />
             </div>
@@ -174,18 +176,18 @@ export function FestivalsListPage() {
                         <Flag code={f.countryCode} />
                         <span className="text-xs uppercase text-muted-foreground">{f.countryCode}</span>
                       </div>
-                      <div className="hidden w-36 shrink-0 truncate text-sm uppercase text-muted-foreground md:block" title={f.firmaEngl}>{f.firmaEngl}</div>
+                      <div className="hidden w-28 shrink-0 min-[1600px]:w-36 truncate text-sm uppercase text-muted-foreground md:block" title={f.firmaEngl}>{f.firmaEngl}</div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium text-foreground" title={f.festival}>{f.festival || '—'}</div>
                         <div className="truncate text-xs uppercase text-muted-foreground md:hidden">{f.firmaEngl}</div>
                       </div>
                       <div className="w-20 shrink-0 text-right text-xs text-muted-foreground">{formatDate(f.von)}</div>
                       <div className="hidden w-20 shrink-0 text-right text-xs text-muted-foreground lg:block">{formatDate(f.bis)}</div>
-                      <div className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground xl:block">{formatDate(f.regularDeadline)}</div>
-                      <div className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground xl:block">{formatDate(f.finalDeadline)}</div>
-                      <div className="hidden w-12 shrink-0 text-xs text-muted-foreground xl:block" title={festivalRatingLabel(f.rating) || undefined}>{festivalRatingText(f.rating)}</div>
-                      <div className="hidden w-6 shrink-0 text-center text-sm text-muted-foreground 2xl:block">{f.market ? '✓' : ''}</div>
-                      <div className="hidden w-44 shrink-0 truncate text-xs 2xl:block">
+                      <div className="hidden w-20 shrink-0 min-[1600px]:w-24 text-right text-xs text-muted-foreground xl:block">{formatDate(f.regularDeadline)}</div>
+                      <div className="hidden w-20 shrink-0 min-[1600px]:w-24 text-right text-xs text-muted-foreground xl:block">{formatDate(f.finalDeadline)}</div>
+                      <div className="hidden w-10 shrink-0 text-xs text-muted-foreground xl:block" title={festivalRatingLabel(f.rating) || undefined}>{festivalRatingText(f.rating)}</div>
+                      <div className="hidden w-5 shrink-0 text-center text-sm text-muted-foreground min-[1400px]:block">{f.market ? '✓' : ''}</div>
+                      <div className="hidden w-32 shrink-0 min-[1600px]:w-44 truncate text-xs min-[1400px]:block">
                         {f.websiteMain ? (
                           <a
                             href={websiteHref(f.websiteMain)}
@@ -199,7 +201,7 @@ export function FestivalsListPage() {
                         ) : null}
                       </div>
                       {CHECKS.map((c) => (
-                        <div key={c.key} className="hidden w-6 shrink-0 text-center text-sm text-muted-foreground 2xl:block">{c.value(f) ? '✓' : ''}</div>
+                        <div key={c.key} className="hidden w-5 shrink-0 text-center text-sm text-muted-foreground min-[1400px]:block">{c.value(f) ? '✓' : ''}</div>
                       ))}
                       <ChevronRight className={cn('h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform', exp && 'rotate-90')} />
                     </div>
