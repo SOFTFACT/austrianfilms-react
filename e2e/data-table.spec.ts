@@ -9,6 +9,12 @@ import { test, expect, type Page } from '@playwright/test'
  * kept in the browser profile of the test only.
  */
 
+// Playwright starts headless Chromium with --hide-scrollbars, which gives
+// every scroll bar the size 0, a styled one included. Without the flag the
+// browser draws bars as a user's browser does. Launch options force a new
+// worker, so they are set for the whole file and not in a describe group.
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
+
 const box = (page: Page) => page.getByTestId('table-scroll')
 const headers = (page: Page) => page.getByRole('columnheader')
 const dataRows = (page: Page) => page.getByRole('row').filter({ has: page.getByRole('cell') })
@@ -100,4 +106,22 @@ test('the column picker hides a column and remembers it', async ({ page }) => {
   await page.getByRole('button', { name: 'Standard columns' }).click()
   await expect(website).toHaveCount(1)
   await expect(page.getByRole('columnheader', { name: 'Year', exact: true })).toHaveCount(0)
+})
+
+test.describe('narrow window, scroll bar', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  test('a table wider than the window shows a horizontal scroll bar', async ({ page }) => {
+    await open(page, '/festivals', 'Festivals')
+    // A permanent (non-overlay) bar takes room: the box is higher than its
+    // content area by the bar's height.
+    const bar = () => box(page).evaluate((el) => (el as HTMLElement).offsetHeight - el.clientHeight)
+    expect(await bar()).toBe(12)
+    // Counter-check: without the class the browser draws its own bar - 0 px
+    // where macOS shows overlay bars ("Automatic"), 15 px where it is set to
+    // "Always" (measured on the dev machine). Either way not 12, so the 12 px
+    // above come from the style.
+    await box(page).evaluate((el) => el.classList.remove('table-scroll'))
+    expect([0, 15]).toContain(await bar())
+  })
 })
