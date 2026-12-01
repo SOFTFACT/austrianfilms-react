@@ -4,7 +4,7 @@ import type { FilmFormState, FilmTabState } from '../hooks/useFilmForm'
 import { formatDate } from '../lib/format'
 import { cn } from '../lib/utils'
 import { AF_STATUS, FILM_GENRES, type Film, type FilmFlagKey } from '../types/film'
-import { FilmCompaniesSection, FilmCreditsSection } from './FilmPeople'
+import { FilmCompaniesSection, FilmCreditsSection, FilmLanguagesSection } from './FilmPeople'
 
 /**
  * The "Film" tab of the film page, after the Film tab of the 4D mask
@@ -197,7 +197,7 @@ export function FilmFilmTab({ film, edit, form, tab, set, setValue, setFlag, set
         </div>
       </Block>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Block title="Genre">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2" role="radiogroup" aria-label="Genre">
             {FILM_GENRES.map((g) => (
@@ -234,6 +234,7 @@ export function FilmFilmTab({ film, edit, form, tab, set, setValue, setFlag, set
             <TextField label="Web AF" value={v.linkAfc} onChange={(x) => setValue('linkAfc', x)} edit={edit} shown={link(v.linkAfc)} />
           </div>
         </Block>
+        <FilmLanguagesSection filmId={film.id} editable={edit} />
       </div>
 
       <Block title="AF Status">
@@ -344,7 +345,7 @@ export function FilmFilmTab({ film, edit, form, tab, set, setValue, setFlag, set
           fields of this form. Until Cancel can undo them, say so plainly. */}
       {edit && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          Credits and companies are saved immediately – Cancel does not undo them.
+          Languages, credits and companies are saved immediately – Cancel does not undo them.
         </div>
       )}
       <FilmCreditsSection filmId={film.id} editable={edit} />

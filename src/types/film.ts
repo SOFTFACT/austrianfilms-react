@@ -160,6 +160,32 @@ export interface FilmCompany {
   roleOrder: number
   /** Territory — distributors only, empty for the other roles. */
   countryCode: string
+  // The columns of the distributor list of the 4D mask.
+  countryName?: string
+  /** 'theatrical' | 'tv' | 'nonTheatrical' | 'inflight'; '' for the other roles. */
+  rightsType?: string
+  rightsTypeLabel?: string
+  /** "YYYY-MM-DD" or "". */
+  releaseDate?: string
+  /** Website of the company. */
+  web?: string
+  note?: string
+}
+
+/** The kinds of rights of a distributor row (cs.PartyModel.rightsTypes), in the order of the 4D dialog. */
+export const RIGHTS_TYPES: { code: string; label: string }[] = [
+  { code: 'theatrical', label: 'Theatrical' },
+  { code: 'tv', label: 'TV' },
+  { code: 'nonTheatrical', label: 'Non-theatrical' },
+  { code: 'inflight', label: 'Airlines' },
+]
+
+/** One language of the list on the Film tab (GET /fmfilms/:id:languages). */
+export interface FilmLanguage {
+  id: string
+  language: string
+  code: string
+  checked: boolean
 }
 
 /** GET /fmfilms:creditroles — `selectable` false: shown, but not offered for new credits. */

@@ -117,3 +117,40 @@ test('the Film tab follows the 4D mask: titles, genre, AF status rows, premieres
   await expect(page.getByLabel('Full Service date')).toHaveAttribute('type', 'date')
   await page.getByRole('button', { name: 'Cancel' }).click()
 })
+
+test('the Film tab lists the languages and the distributors of the film', async ({ page }) => {
+  await page.goto('/films')
+  await expect(page.getByRole('heading', { name: 'Films' })).toBeVisible()
+  const token = await page.evaluate(() => localStorage.getItem('austrianfilms_token'))
+  const headers = { Authorization: `Bearer ${token}` }
+  // A film with a distributor, and what the API says about it.
+  const rels = await page.request.get('/api/v1/film-contact-rels?role=DISTRIBUTOR&limit=1', { headers })
+  const id = ((await rels.json()) as { data: { film_id: string }[] }).data[0].film_id
+  const film = (await (await page.request.get(`/api/v1/fmfilms/${id}`, { headers })).json()) as {
+    productionCompanies: { roleName: string }[]
+  }
+  const expected = film.productionCompanies.filter((c) => c.roleName === 'Distributor').length
+  expect(expected).toBeGreaterThan(0)
+  const languages = ((await (await page.request.get(`/api/v1/fmfilms/${id}:languages`, { headers })).json()) as { data: unknown[] }).data
+
+  await page.goto(`/films/${id}`)
+  const table = page.getByRole('table', { name: 'Distributors' })
+  await expect(table).toBeVisible({ timeout: 30_000 })
+  expect(await table.getByRole('columnheader').allTextContents()).toEqual([
+    'ISO',
+    'Country',
+    'Distributor',
+    'Rights',
+    'Release Date',
+    'Web',
+    'Note',
+  ])
+  await expect(table.locator('tbody tr')).toHaveCount(expected)
+  await expect(page.getByRole('heading', { name: 'Language', exact: true })).toBeVisible()
+
+  // Editing: every language with its tick, and the rows of the table as inputs.
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await expect(page.getByRole('list', { name: 'Languages' }).getByRole('checkbox')).toHaveCount(languages.length)
+  await expect(table.locator('tbody tr').first().getByRole('combobox')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+})

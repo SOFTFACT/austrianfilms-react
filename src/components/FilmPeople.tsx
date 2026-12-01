@@ -11,11 +11,16 @@ import {
   useCompanyRoles,
   useCreditRoles,
   useFilmCredits,
+  useFilmLanguages,
   useRemoveFilmCompany,
   useRemoveFilmCredit,
+  useSetFilmLanguages,
+  useUpdateFilmCompany,
 } from '../hooks/useFilmPeople'
-import type { Film, FilmCompany, FilmCredit } from '../types/film'
+import { formatDate } from '../lib/format'
+import { RIGHTS_TYPES, type Film, type FilmCompany, type FilmCredit } from '../types/film'
 import type { PartyKind, PartyRow } from '../types/party'
+import { cn } from '../lib/utils'
 import { KindIcon } from './KindIcon'
 import { Flag } from './Flag'
 
@@ -281,15 +286,22 @@ export function FilmCompaniesSection({ film, editable }: { film: Film; editable:
   const [territory, setTerritory] = useState('AT')
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
 
+  const distributorRole = roles.find((r) => r.code === 'DISTRIBUTOR')?.id
   const role = roles.find((r) => r.id === roleId)
   const groups = useMemo(() => {
     const byRole = new Map<string, FilmCompany[]>()
     for (const c of film.productionCompanies ?? []) {
+      if (distributorRole ? c.role === distributorRole : (c.rightsType ?? '') !== '') continue // distributors: the table below
       const key = c.roleName || '(unknown role)'
       byRole.set(key, [...(byRole.get(key) ?? []), c])
     }
     return [...byRole.entries()] // the API already sorts by role order, then name
-  }, [film.productionCompanies])
+  }, [film.productionCompanies, distributorRole])
+  // Distributors are a list of their own, as in the 4D mask: one row per territory and kind of rights.
+  const isDistributor = (c: FilmCompany) => (distributorRole ? c.role === distributorRole : (c.rightsType ?? '') !== '')
+  const distributors = (film.productionCompanies ?? [])
+    .filter(isDistributor)
+    .sort((a, b) => (a.countryName ?? '').localeCompare(b.countryName ?? '') || a.name.localeCompare(b.name))
 
   const territoryOk = !role?.territoryRequired || /^[A-Za-z]{2}$/.test(territory.trim())
 
@@ -311,7 +323,7 @@ export function FilmCompaniesSection({ film, editable }: { film: Film; editable:
 
   return (
     <Card title="Companies" intro="Production, world sales and distribution, linked to the company contact.">
-      {groups.length === 0 ? (
+      {groups.length === 0 && distributors.length === 0 ? (
         <p className="text-sm text-muted-foreground">No companies linked yet.</p>
       ) : (
         <dl>
@@ -346,6 +358,51 @@ export function FilmCompaniesSection({ film, editable }: { film: Film; editable:
         </dl>
       )}
 
+      {distributors.length > 0 && (
+        <div className="mt-2">
+          <div className="text-xs uppercase tracking-wide text-muted-foreground">Distributors ({distributors.length})</div>
+          <div className="table-scroll mt-1 max-h-[50vh] overflow-auto rounded border border-border">
+            <table className="w-full min-w-[820px] border-collapse text-sm" aria-label="Distributors">
+              <thead className="sticky top-0 bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-1.5 font-semibold">ISO</th>
+                  <th className="px-2 py-1.5 font-semibold">Country</th>
+                  <th className="px-2 py-1.5 font-semibold">Distributor</th>
+                  <th className="px-2 py-1.5 font-semibold">Rights</th>
+                  <th className="px-2 py-1.5 font-semibold">Release Date</th>
+                  <th className="px-2 py-1.5 font-semibold">Web</th>
+                  <th className="px-2 py-1.5 font-semibold">Note</th>
+                  {editable && <th className="w-8" />}
+                </tr>
+              </thead>
+              <tbody>
+                {distributors.map((c) => (
+                  <DistributorRow
+                    key={c.relId}
+                    filmId={film.id}
+                    row={c}
+                    editable={editable}
+                    onMessage={setMessage}
+                    remove={
+                      <RemoveButton
+                        label={`${c.name} as distributor`}
+                        busy={remove.isPending && remove.variables === c.relId}
+                        onConfirm={() =>
+                          remove.mutate(c.relId, {
+                            onSuccess: () => setMessage({ text: `${c.name} removed from the distributors.`, error: false }),
+                            onError: (err) => setMessage({ text: errorText(err, 'Could not remove the link.'), error: true }),
+                          })
+                        }
+                      />
+                    }
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {editable && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
         <PartyPicker kinds={['organization']} placeholder="Search company…" picked={party} onPick={setParty} />
         <select value={roleId} onChange={(e) => setRoleId(e.target.value)} className={selectClass} aria-label="Company role">
@@ -375,5 +432,151 @@ export function FilmCompaniesSection({ film, editable }: { film: Film; editable:
         <p className={message.error ? 'mt-2 text-sm text-destructive' : 'mt-2 text-sm text-muted-foreground'}>{message.text}</p>
       )}
     </Card>
+  )
+}
+
+const cellInput = 'w-full rounded border border-border bg-card px-1.5 py-1 text-sm outline-none focus:border-ring'
+
+/**
+ * One row of the distributor list. While editing, release date, kind of
+ * rights and note are inputs that save when left (the date and the rights at
+ * once) - separate rows, written immediately like every company link.
+ */
+function DistributorRow({
+  filmId,
+  row,
+  editable,
+  remove,
+  onMessage,
+}: {
+  filmId: string
+  row: FilmCompany
+  editable: boolean
+  remove: ReactNode
+  onMessage: (m: { text: string; error: boolean }) => void
+}) {
+  const update = useUpdateFilmCompany(filmId)
+  const [note, setNote] = useState(row.note ?? '')
+  const save = (body: { releaseDate?: string; rightsType?: string; note?: string }, what: string) =>
+    update.mutate(
+      { relId: row.relId, body },
+      {
+        onSuccess: () => onMessage({ text: `${row.name} (${row.countryCode || 'no country'}): ${what} saved.`, error: false }),
+        onError: (err) => onMessage({ text: errorText(err, `Could not save the ${what}.`), error: true }),
+      },
+    )
+  const td = 'px-2 py-1 align-middle'
+  return (
+    <tr className="border-t border-border">
+      <td className={td}>
+        <span className="inline-flex items-center gap-1 text-xs uppercase text-muted-foreground">
+          <Flag code={row.countryCode} className="h-3 w-4" />
+          {row.countryCode}
+        </span>
+      </td>
+      <td className={td}>{row.countryName}</td>
+      <td className={td}>
+        <PartyLink id={row.partyId} name={row.name} kind="organization" />
+      </td>
+      <td className={td}>
+        {editable ? (
+          <select
+            aria-label={`Rights of ${row.name}`}
+            value={row.rightsType}
+            onChange={(e) => save({ rightsType: e.target.value }, 'rights')}
+            className={cellInput}
+          >
+            {RIGHTS_TYPES.map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          row.rightsTypeLabel
+        )}
+      </td>
+      <td className={cn(td, 'whitespace-nowrap tabular-nums')}>
+        {editable ? (
+          <input
+            type="date"
+            aria-label={`Release date of ${row.name}`}
+            defaultValue={row.releaseDate}
+            onBlur={(e) => e.target.value !== (row.releaseDate ?? '') && save({ releaseDate: e.target.value }, 'release date')}
+            className={cellInput}
+          />
+        ) : (
+          formatDate(row.releaseDate)
+        )}
+      </td>
+      <td className={td}>
+        {row.web && (
+          <a
+            href={/^https?:\/\//i.test(row.web) ? row.web : `https://${row.web}`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-blue-600 hover:underline dark:text-blue-400"
+          >
+            {row.web.replace(/^https?:\/\//i, '')}
+          </a>
+        )}
+      </td>
+      <td className={td}>
+        {editable ? (
+          <input
+            aria-label={`Note of ${row.name}`}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onBlur={() => note !== (row.note ?? '') && save({ note }, 'note')}
+            className={cellInput}
+          />
+        ) : (
+          row.note
+        )}
+      </td>
+      {editable && <td className={td}>{remove}</td>}
+    </tr>
+  )
+}
+
+/**
+ * The language list of the Film tab (4D: Language_LISTBOX_c). Viewing shows
+ * the ticked languages; editing shows every language with its tick, and a
+ * tick saves at once - as in the 4D mask.
+ */
+export function FilmLanguagesSection({ filmId, editable }: { filmId: string; editable: boolean }) {
+  const { data: languages = [], isLoading, error } = useFilmLanguages(filmId)
+  const set = useSetFilmLanguages(filmId)
+  const checked = languages.filter((l) => l.checked)
+
+  function toggle(id: string, on: boolean) {
+    const ids = checked.map((l) => l.id).filter((x) => x !== id)
+    set.mutate(on ? [...ids, id] : ids)
+  }
+
+  return (
+    <section className="rounded-lg border border-border bg-card p-4" aria-label="Language">
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Language</h2>
+      {isLoading ? (
+        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+      ) : error ? (
+        <p className="text-sm text-destructive">Failed to load the languages.</p>
+      ) : !editable ? (
+        <p className="text-sm text-foreground">{checked.map((l) => l.language).join(', ') || '—'}</p>
+      ) : (
+        <ul className="table-scroll max-h-40 overflow-auto rounded border border-border p-1" aria-label="Languages">
+          {languages.map((l) => (
+            <li key={l.id}>
+              <label className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-0.5 text-sm hover:bg-muted">
+                <input type="checkbox" checked={l.checked} onChange={(e) => toggle(l.id, e.target.checked)} className="rounded border-border" />
+                <span className="flex-1">{l.language}</span>
+                <span className="text-xs uppercase text-muted-foreground">{l.code}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {set.error && <p className="mt-2 text-sm text-destructive">{errorText(set.error, 'Could not save the language.')}</p>}
+    </section>
   )
 }

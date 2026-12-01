@@ -1,5 +1,5 @@
 import { apiFetch } from '@softfact/api4d-react'
-import type { CompanyRole, CreditRole, Film, FilmAward, FilmCredit, FilmFilters, FilmImage, Paginated } from '../types/film'
+import type { CompanyRole, CreditRole, Film, FilmAward, FilmCredit, FilmFilters, FilmImage, FilmLanguage, Paginated } from '../types/film'
 
 function toQuery(f: FilmFilters): string {
   const p = new URLSearchParams()
@@ -135,4 +135,19 @@ export function getFilmImages(id: string): Promise<FilmImage[]> {
 /** The awards of a film, newest first. */
 export function getFilmAwards(id: string): Promise<FilmAward[]> {
   return apiFetch<{ data: FilmAward[] }>(`/awards?filmId=${id}&limit=200`).then((r) => r.data)
+}
+
+/** Release date ("YYYY-MM-DD", "" clears), kind of rights and note of one company link. */
+export function updateFilmCompany(relId: string, body: { releaseDate?: string; rightsType?: string; note?: string }): Promise<unknown> {
+  return apiFetch(`/film-contact-rels/${relId}`, { method: 'PATCH', body: JSON.stringify(body) })
+}
+
+/** Every language with the film's tick, in the order of the 4D mask. */
+export function getFilmLanguages(id: string): Promise<FilmLanguage[]> {
+  return apiFetch<{ data: FilmLanguage[] }>(`/fmfilms/${id}:languages`).then((r) => r.data)
+}
+
+/** Sets the complete set of ticked languages and returns the list as it then stands. */
+export function setFilmLanguages(id: string, languageIds: string[]): Promise<FilmLanguage[]> {
+  return apiFetch<{ data: FilmLanguage[] }>(`/fmfilms/${id}:languages`, { method: 'PUT', body: JSON.stringify({ languageIds }) }).then((r) => r.data)
 }

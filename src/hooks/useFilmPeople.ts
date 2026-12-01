@@ -5,9 +5,13 @@ import {
   getCompanyRoles,
   getCreditRoles,
   getFilmCredits,
+  getFilmLanguages,
   removeFilmCompany,
   removeFilmCredit,
+  setFilmLanguages,
+  updateFilmCompany,
 } from '../api/films'
+import type { FilmLanguage } from '../types/film'
 
 /**
  * People and companies on a film, on the Party model: credits
@@ -78,5 +82,38 @@ export function useRemoveFilmCompany(filmId: string | undefined) {
   return useMutation({
     mutationFn: (relId: string) => removeFilmCompany(relId),
     onSuccess: refresh,
+  })
+}
+
+export function useUpdateFilmCompany(filmId: string | undefined) {
+  const refresh = useRefreshFilm(filmId)
+  return useMutation({
+    mutationFn: (v: { relId: string; body: { releaseDate?: string; rightsType?: string; note?: string } }) => updateFilmCompany(v.relId, v.body),
+    onSuccess: refresh,
+  })
+}
+
+/** The language list of the Film tab; ticking saves at once, as in the 4D mask. */
+export function useFilmLanguages(filmId: string | undefined) {
+  return useQuery({
+    queryKey: ['film', filmId, 'languages'],
+    queryFn: () => getFilmLanguages(filmId!),
+    enabled: !!filmId,
+  })
+}
+
+export function useSetFilmLanguages(filmId: string | undefined) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (languageIds: string[]) => setFilmLanguages(filmId!, languageIds),
+    // The tick shows at once; the answer is the list as stored and replaces
+    // it, and a refused write reads the list again.
+    onMutate: (languageIds) => {
+      qc.setQueryData<FilmLanguage[]>(['film', filmId, 'languages'], (list) =>
+        list?.map((l) => ({ ...l, checked: languageIds.includes(l.id) })),
+      )
+    },
+    onSuccess: (list) => qc.setQueryData(['film', filmId, 'languages'], list),
+    onError: () => qc.invalidateQueries({ queryKey: ['film', filmId, 'languages'] }),
   })
 }
