@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { addHistoryLine, deleteHistoryLine, patchHistoryLine, type HistoryLinePatch } from '../api/itineraries'
 import { formatDate } from '../lib/format'
 import { cn } from '../lib/utils'
+import { ConfirmRemove } from './ConfirmRemove'
 import { ITINERARY_STATUSES, itineraryStatusClasses, type ItineraryDetail, type ItineraryHistoryLine } from '../types/itinerary'
 
 /**
@@ -39,8 +39,6 @@ export function ItineraryHistory({
   /** Queues one write of the page and reads the entry again. */
   run: (done: string, work: () => Promise<unknown>) => void
 }) {
-  /** The line whose removal waits for its second click. */
-  const [removing, setRemoving] = useState<string | null>(null)
   const lines = entry.history
 
   const patch = (line: ItineraryHistoryLine, done: string, body: HistoryLinePatch) =>
@@ -184,33 +182,11 @@ export function ItineraryHistory({
                     <td className={cn(td, 'whitespace-nowrap text-xs')}>{h.user}</td>
                     {edit && (
                       <td className={cn(td, 'whitespace-nowrap')}>
-                        {removing === h.id ? (
-                          <span className="flex items-center gap-1.5 text-xs">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRemoving(null)
-                                run('History line removed.', () => deleteHistoryLine(entry.id, h.id))
-                              }}
-                              className="rounded bg-destructive px-2 py-1 font-medium text-destructive-foreground hover:bg-destructive/90"
-                            >
-                              Remove
-                            </button>
-                            <button type="button" onClick={() => setRemoving(null)} className="rounded border border-border px-2 py-1 hover:bg-muted">
-                              Keep
-                            </button>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            aria-label={`Remove ${name}`}
-                            title="Remove this line and its ToDo"
-                            onClick={() => setRemoving(h.id)}
-                            className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
+                        <ConfirmRemove
+                          label={name}
+                          title="Remove this line and its ToDo"
+                          onConfirm={() => run('History line removed.', () => deleteHistoryLine(entry.id, h.id))}
+                        />
                       </td>
                     )}
                   </tr>

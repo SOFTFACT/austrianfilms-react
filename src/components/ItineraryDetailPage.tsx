@@ -14,26 +14,16 @@ import { Flag } from './Flag'
 import { BackLink } from './BackLink'
 import { RecordNav } from './RecordNav'
 import { ItineraryHistory } from './ItineraryHistory'
+import { ItineraryAwards, ItineraryScreenings } from './ItineraryExtras'
 
 /**
  * Detail page of one itinerary entry, after the detail page of the 4D mask
  * FM_itinerary: film, festival, the entry's own fields, history, awards and
- * screenings. The entry's own fields and the history can be changed; film,
- * festival, awards and screenings are shown as 4D holds them.
+ * screenings. The entry's own fields, the history, the awards and the
+ * screenings can be changed; film and festival are shown as 4D holds them.
  */
 
-const AWARD_RESULT: Record<string, string> = {
-  candidate: 'Candidate',
-  short_list: 'Short list',
-  nominee: 'Nominee',
-  won: 'Won',
-  special_mention: 'Special mention',
-  honorable_mention: 'Honorable mention',
-}
-
 const link = 'text-blue-600 hover:underline dark:text-blue-400'
-const th = 'whitespace-nowrap px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground'
-const td = 'px-2 py-1.5 align-top text-sm text-muted-foreground'
 const input = 'w-full rounded-lg border border-border bg-card px-2 py-1.5 text-sm outline-none focus:border-ring'
 
 function Block({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
@@ -104,6 +94,7 @@ export function ItineraryDetailPage() {
         await qc.invalidateQueries({ queryKey: ['itinerary', entry.id] })
         await qc.invalidateQueries({ queryKey: ['itineraries'] })
         await qc.invalidateQueries({ queryKey: ['film', entry.fk_film, 'itinerary'] })
+        await qc.invalidateQueries({ queryKey: ['film', entry.fk_film, 'awards'] })
         setBusy((n) => n - 1)
       }
     })
@@ -362,69 +353,17 @@ export function ItineraryDetailPage() {
           <ItineraryHistory entry={it} edit={edit} failed={failed} run={run} />
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Block title="Awards" count={awards.data?.length}>
-              {awards.isLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-              ) : awards.error ? (
-                <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">Failed to load the awards.</div>
-              ) : !awards.data?.length ? (
-                <p className="text-sm text-muted-foreground">No awards at this festival.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse" aria-label="Awards">
-                    <thead>
-                      <tr>
-                        <th className={th}>Year</th>
-                        <th className={th}>Award</th>
-                        <th className={th}>Category</th>
-                        <th className={th}>Result</th>
-                        <th className={th}>Web</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {awards.data.map((a) => (
-                        <tr key={a.id} className="border-t border-border">
-                          <td className={cn(td, 'tabular-nums')}>{a.year || ''}</td>
-                          <td className={cn(td, 'font-medium text-foreground')}>{a.name}</td>
-                          <td className={td}>{a.category}</td>
-                          <td className={td}>{AWARD_RESULT[a.result] ?? a.result}</td>
-                          <td className={td}>{a.webVisible ? '✓' : ''}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Block>
-
-            <Block title="Screenings" count={it.screenings.length}>
-              {it.screenings.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No screenings.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse" aria-label="Screenings">
-                    <thead>
-                      <tr>
-                        <th className={th}>Date</th>
-                        <th className={th}>Time</th>
-                        <th className={th}>Location</th>
-                        <th className={th}>Type</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {it.screenings.map((s) => (
-                        <tr key={s.id} className="border-t border-border">
-                          <td className={cn(td, 'whitespace-nowrap')}>{formatDate(s.date)}</td>
-                          <td className={cn(td, 'tabular-nums')}>{s.time}</td>
-                          <td className={td}>{s.location}</td>
-                          <td className={td}>{s.type}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Block>
+            <ItineraryAwards
+              entry={it}
+              awards={awards.data}
+              loading={awards.isLoading}
+              loadFailed={!!awards.error}
+              defaultYear={festival.data?.jahr}
+              edit={edit}
+              failed={failed}
+              run={run}
+            />
+            <ItineraryScreenings entry={it} edit={edit} failed={failed} run={run} />
           </div>
         </div>
       )}

@@ -117,3 +117,83 @@ export function patchHistoryLine(id: string, lineId: string, body: HistoryLinePa
 export function deleteHistoryLine(id: string, lineId: string): Promise<unknown> {
   return apiFetch(`/itineraries/${id}:history`, { method: 'DELETE', body: JSON.stringify({ lineId }) })
 }
+
+/** The kinds of screening the 4D dialog offers (ITIN_ScreeningDialog) - the API accepts exactly these, or none. */
+export const SCREENING_TYPES = ['press & industry', 'world premiere', 'festival screening', 'market screening']
+
+/** date "YYYY-MM-DD", time "HH:MM"; "" clears either. */
+export interface ScreeningPatch {
+  date?: string
+  time?: string
+  location?: string
+  type?: string
+}
+
+export function addScreening(id: string, body: ScreeningPatch = {}): Promise<unknown> {
+  return apiFetch(`/itineraries/${id}:screenings`, { method: 'POST', body: JSON.stringify(body) })
+}
+
+export function patchScreening(id: string, screeningId: string, body: ScreeningPatch): Promise<unknown> {
+  return apiFetch(`/itineraries/${id}:screenings`, { method: 'PATCH', body: JSON.stringify({ screeningId, ...body }) })
+}
+
+export function deleteScreening(id: string, screeningId: string): Promise<unknown> {
+  return apiFetch(`/itineraries/${id}:screenings`, { method: 'DELETE', body: JSON.stringify({ screeningId }) })
+}
+
+/** The writable fields of an award (cs.AwardsController.applyFieldsFromBody). */
+export interface AwardBody {
+  name?: string
+  category?: string
+  /** candidate | short_list | nominee | won | special_mention | honorable_mention */
+  result?: string
+  year?: number
+  webVisible?: boolean
+}
+
+interface AwardSubject {
+  subjectId: string
+  subjectType: string
+  /** The film or party the subject points at. */
+  id: string
+}
+
+/**
+ * An award of this film at this festival, as "+" in the 4D mask writes it: the
+ * award with the festival, then the film as its subject. The API answers with
+ * the existing award when the same one (name, category, year, festival) is
+ * already there - the film then joins it. An award that could not get its
+ * film is removed again, so nothing is left that no list shows.
+ */
+export async function addItineraryAward(filmId: string, festivalId: string, body: AwardBody): Promise<void> {
+  const award = await apiFetch<{ id: string; alreadyThere?: boolean }>('/awards', {
+    method: 'POST',
+    body: JSON.stringify({ ...body, festivalId }),
+  })
+  try {
+    await apiFetch(`/awards/${award.id}:subjects`, { method: 'POST', body: JSON.stringify({ subjectType: 'film', filmId }) })
+  } catch (err) {
+    if (!award.alreadyThere) await apiFetch(`/awards/${award.id}`, { method: 'DELETE' }).catch(() => undefined)
+    throw err
+  }
+}
+
+export function updateAward(awardId: string, body: AwardBody): Promise<unknown> {
+  return apiFetch(`/awards/${awardId}`, { method: 'PUT', body: JSON.stringify(body) })
+}
+
+/**
+ * Takes the award off this film. An award that another film holds too stays
+ * for that film - only this film's link goes; otherwise the award is deleted
+ * with its recipients, as "-" in the 4D mask does.
+ */
+export async function removeItineraryAward(awardId: string, filmId: string): Promise<void> {
+  const award = await apiFetch<{ subjects?: AwardSubject[] }>(`/awards/${awardId}`)
+  const films = (award.subjects ?? []).filter((s) => s.subjectType === 'film')
+  const own = films.find((s) => s.id === filmId)
+  if (own && films.length > 1) {
+    await apiFetch(`/awards/${awardId}:subjects`, { method: 'DELETE', body: JSON.stringify({ subjectId: own.subjectId }) })
+  } else {
+    await apiFetch(`/awards/${awardId}`, { method: 'DELETE' })
+  }
+}
