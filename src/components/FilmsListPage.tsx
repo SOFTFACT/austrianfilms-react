@@ -7,6 +7,7 @@ import { ColumnPicker } from './ColumnPicker'
 import { useColumnVisibility } from '../hooks/useColumnVisibility'
 import type { DataColumn } from '../lib/columns'
 import { useFilmsInfinite } from '../hooks/useFilms'
+import { useRememberRecordList } from '../lib/recordNav'
 import { useFilmFilters } from '../hooks/useFilmFilters'
 import { useDebounce } from '../hooks/useDebounce'
 import { useExpandableRows } from '../hooks/useExpandableRows'
@@ -135,6 +136,7 @@ export function FilmsListPage() {
 
   const { items, total, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useFilmsInfinite(apiFilters)
+  useRememberRecordList('films', items, (f) => f.id, total)
 
   const allExpanded = items.length > 0 && items.every((f) => isExpanded(f.id))
   const toggleAll = () => (allExpanded ? collapseAll() : expandAll(items.map((f) => f.id)))

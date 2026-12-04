@@ -5,6 +5,7 @@ import { useParty, useUpdateParty, useMarkReviewed } from '../hooks/useParties'
 import { reviewClass } from './partyBits'
 import { KindIcon } from './KindIcon'
 import { BackLink } from './BackLink'
+import { RecordNav } from './RecordNav'
 import { CountryLabel } from './Flag'
 import { cn } from '../lib/utils'
 import { formatDate, localIsoDate } from '../lib/format'
@@ -173,7 +174,10 @@ export function PartyDetailPage() {
 
   return (
     <div className="p-4 md:p-6">
-      <BackLink to="/parties" label="Back to contacts" className="mb-4" />
+      <div className="mb-4 flex items-center gap-4">
+        <BackLink to="/parties" label="Back to contacts" />
+        <RecordNav kind="parties" id={id} to={(next) => `/parties/${next}`} />
+      </div>
 
       {isLoading ? (
         <div className="flex justify-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>

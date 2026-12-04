@@ -7,6 +7,7 @@ import { ColumnPicker } from './ColumnPicker'
 import { useColumnVisibility } from '../hooks/useColumnVisibility'
 import type { DataColumn } from '../lib/columns'
 import { usePartiesInfinite } from '../hooks/useParties'
+import { useRememberRecordList } from '../lib/recordNav'
 import { useDebounce } from '../hooks/useDebounce'
 import { useExpandableRows } from '../hooks/useExpandableRows'
 import { formatDate } from '../lib/format'
@@ -170,6 +171,7 @@ export function PartiesListPage() {
 
   const { items, total, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
     usePartiesInfinite(apiFilters)
+  useRememberRecordList('parties', items, (p) => p.id, total)
 
   const selectClass = 'rounded-lg border border-border bg-card px-2 py-2 text-sm outline-none focus:border-ring'
 

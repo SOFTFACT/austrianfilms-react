@@ -41,6 +41,54 @@ export interface Itinerary {
   award?: string
 }
 
+/** One line of the history of an entry (WorkLog), as the 4D mask lists it. */
+export interface ItineraryHistoryLine {
+  id: string
+  statusExtern: string
+  statusInfo: string
+  date: string
+  timeStamp: string
+  noteIntern: string
+  noteExtern: string
+  todoDone: boolean
+  todo: string
+  reminder: string
+  /** Who wrote the line ("Init." in the mask). */
+  user: string
+}
+
+export interface ItineraryScreening {
+  id: string
+  date: string
+  /** "HH:MM", empty when no time is stored. */
+  time: string
+  location: string
+  type: string
+}
+
+/**
+ * One entry with the fields of the detail page of the 4D mask (FM_itinerary,
+ * pages 2 and 3) - GET /api/v1/itineraries/:id. Film and festival are read
+ * through their own routes with fk_film / fk_festival.
+ */
+export interface ItineraryDetail extends Itinerary {
+  fk_film: string
+  fk_festival: string
+  screeningMaterial: string
+  screeningFeeValue: number
+  checkedAward: boolean
+  /** "Web visible from". */
+  publishDate?: string | null
+  filmDirectors: string
+  filmCoProd: string
+  filmWorldSales: string
+  anderungsdatum?: string
+  anderungDurch?: string
+  erstellungDurch?: string
+  history: ItineraryHistoryLine[]
+  screenings: ItineraryScreening[]
+}
+
 /**
  * Itinerary query params. The list endpoint allows limit/offset/sort PLUS
  * filters (status/country/dateField/dateFrom/dateTo/premiereIntl/premiereLocal);

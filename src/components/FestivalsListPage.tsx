@@ -6,6 +6,7 @@ import { ColumnPicker } from './ColumnPicker'
 import { useColumnVisibility } from '../hooks/useColumnVisibility'
 import type { DataColumn } from '../lib/columns'
 import { useFestivalsInfinite } from '../hooks/useFestivals'
+import { useRememberRecordList } from '../lib/recordNav'
 import { useDebounce } from '../hooks/useDebounce'
 import { useExpandableRows } from '../hooks/useExpandableRows'
 import { formatDate } from '../lib/format'
@@ -155,6 +156,7 @@ export function FestivalsListPage() {
 
   const { items, total, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useFestivalsInfinite(apiFilters)
+  useRememberRecordList('festivals', items, (f) => f.id, total)
 
   const allExpanded = items.length > 0 && items.every((f) => isExpanded(f.id))
   const toggleAll = () => (allExpanded ? collapseAll() : expandAll(items.map((f) => f.id)))

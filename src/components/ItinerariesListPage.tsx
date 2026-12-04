@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Search, Filter, Loader2, Plus } from 'lucide-react'
 import { DataTable } from './DataTable'
 import { ColumnPicker } from './ColumnPicker'
 import { useColumnVisibility } from '../hooks/useColumnVisibility'
 import type { DataColumn } from '../lib/columns'
 import { useItinerariesInfinite } from '../hooks/useItineraries'
+import { useRememberRecordList } from '../lib/recordNav'
 import { useItineraryFilters } from '../hooks/useItineraryFilters'
 import { useDebounce } from '../hooks/useDebounce'
 import { useExpandableRows } from '../hooks/useExpandableRows'
@@ -125,6 +127,7 @@ const COLUMNS: DataColumn<Itinerary>[] = [
 ]
 
 export function ItinerariesListPage() {
+  const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 300)
   const [showFilters, setShowFilters] = useState(false)
@@ -150,6 +153,7 @@ export function ItinerariesListPage() {
 
   const { items, total, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
     useItinerariesInfinite(apiFilters)
+  useRememberRecordList('itineraries', items, (i) => i.id, total)
 
   const allExpanded = items.length > 0 && items.every((i) => isExpanded(i.id))
   const toggleAll = () => (allExpanded ? collapseAll() : expandAll(items.map((i) => i.id)))
@@ -237,7 +241,21 @@ export function ItinerariesListPage() {
             hasNextPage={hasNextPage}
             isFetchingNextPage={isFetchingNextPage}
             fetchNextPage={fetchNextPage}
-            renderDetail={(i) => <RowInlineDetail fields={itineraryDetailFields(i)} onClose={() => toggle(i.id)} />}
+            renderDetail={(i) => (
+              <RowInlineDetail
+                fields={itineraryDetailFields(i)}
+                actions={
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/itineraries/${i.id}`)}
+                    className="rounded bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    Open entry
+                  </button>
+                }
+                onClose={() => toggle(i.id)}
+              />
+            )}
           />
         )}
       </div>

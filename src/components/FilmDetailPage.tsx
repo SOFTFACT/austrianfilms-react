@@ -10,6 +10,7 @@ import { FilmFilmTab } from './FilmFilmTab'
 import { FilmFestivalsTab, FilmMaterialTab, FilmWebTab } from './FilmTabs'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { BackLink } from './BackLink'
+import { RecordNav } from './RecordNav'
 import type { ApiError } from '@softfact/api4d-react'
 
 /** The tabs of the 4D film mask (FM_Filme) without its "Legacy" tab. */
@@ -191,7 +192,11 @@ export function FilmDetailPage() {
   return (
     <div className="p-4 md:p-6">
       <div className="mb-4 flex items-center justify-between">
-        <BackLink to="/films" label="Back to films" />
+        <div className="flex items-center gap-4">
+          <BackLink to="/films" label="Back to films" />
+          {/* not while editing: a step would drop the unsaved fields */}
+          {!editMode && <RecordNav kind="films" id={id} to={(next) => `/films/${next}`} />}
+        </div>
         {film && !editMode && (
           <div className="flex items-center gap-2">
             <button

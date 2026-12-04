@@ -1,5 +1,6 @@
 import { apiFetch } from '@softfact/api4d-react'
-import type { Itinerary, ItineraryFilters } from '../types/itinerary'
+import type { Itinerary, ItineraryDetail, ItineraryFilters } from '../types/itinerary'
+import type { FilmAward } from '../types/film'
 import type { Paginated } from '../types/common'
 
 export function getItineraries(filters: ItineraryFilters = {}): Promise<Paginated<Itinerary>> {
@@ -67,6 +68,9 @@ export interface ItineraryPatch {
   premiereWorld?: boolean
   premiereIntl?: boolean
   premiereLocal?: boolean
+  screeningMaterial?: string
+  screeningFeeValue?: number
+  checkedAward?: boolean
 }
 
 export function patchItinerary(id: string, body: ItineraryPatch): Promise<unknown> {
@@ -75,4 +79,14 @@ export function patchItinerary(id: string, body: ItineraryPatch): Promise<unknow
 
 export function deleteItinerary(id: string): Promise<unknown> {
   return apiFetch(`/itineraries/${id}`, { method: 'DELETE' })
+}
+
+/** One entry with history and screenings - the detail page. */
+export function getItinerary(id: string): Promise<ItineraryDetail> {
+  return apiFetch<ItineraryDetail>(`/itineraries/${id}`)
+}
+
+/** The awards of one film at one festival - the award list of the detail page. */
+export function getItineraryAwards(filmId: string, festivalId: string): Promise<FilmAward[]> {
+  return apiFetch<{ data: FilmAward[] }>(`/awards?filmId=${filmId}&festivalId=${festivalId}&limit=200`).then((r) => r.data)
 }

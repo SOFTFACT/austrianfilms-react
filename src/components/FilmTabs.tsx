@@ -1,9 +1,11 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, ExternalLink, Loader2, Plus, X } from 'lucide-react'
 import { getFilmAwards, getFilmDownloads, getFilmImages, removeFilmImage, updateFilmImage, uploadFilmImage } from '../api/films'
 import { deleteItinerary, getItineraries, patchItinerary } from '../api/itineraries'
 import { formatDate } from '../lib/format'
+import { useRememberRecordList } from '../lib/recordNav'
 import { cn } from '../lib/utils'
 import { ITINERARY_STATUSES, itineraryStatusClasses } from '../types/itinerary'
 import { WEB_LISTS, WEB_STATUSES, type Film } from '../types/film'
@@ -550,6 +552,8 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
   const awards = useQuery({ queryKey: ['film', film.id, 'awards'], queryFn: () => getFilmAwards(film.id) })
   const rows = itinerary.data?.data ?? []
   const total = itinerary.data?.pagination.total
+  // the entry page steps through the festivals of this film
+  useRememberRecordList('itineraries', rows, (i) => i.id, total)
   const [showNew, setShowNew] = useState(false)
   /** Rows with a write under way - shown dimmed, never locked (see run). */
   const [busy, setBusy] = useState<string[]>([])
@@ -659,7 +663,16 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
                           </span>
                         </td>
                         <td className={cn(td, 'uppercase')}>{it.cityLabel}</td>
-                        <td className={cn(td, 'font-medium text-foreground')}>{name}</td>
+                        <td className={cn(td, 'font-medium text-foreground')}>
+                          {/* no link while editing: leaving the page would drop the unsaved film fields */}
+                          {edit ? (
+                            name
+                          ) : (
+                            <Link to={`/itineraries/${it.id}`} className="hover:underline" title="Open the entry">
+                              {name}
+                            </Link>
+                          )}
+                        </td>
                         <td className={cn(td, 'whitespace-nowrap text-right text-xs')}>{formatDate(it.von)}</td>
                         <td className={cn(td, 'whitespace-nowrap text-right text-xs')}>{formatDate(it.bis)}</td>
                         <td className={td}>

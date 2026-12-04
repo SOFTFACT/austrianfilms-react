@@ -8,6 +8,7 @@ import { FilmDetailPage } from './components/FilmDetailPage'
 import { FestivalsListPage } from './components/FestivalsListPage'
 import { FestivalDetailPage } from './components/FestivalDetailPage'
 import { ItinerariesListPage } from './components/ItinerariesListPage'
+import { ItineraryDetailPage } from './components/ItineraryDetailPage'
 import { PartiesListPage } from './components/PartiesListPage'
 import { PartyDetailPage } from './components/PartyDetailPage'
 
@@ -48,6 +49,7 @@ function App() {
         <Route path="/festivals" element={<FestivalsListPage />} />
         <Route path="/festivals/:id" element={<FestivalDetailPage />} />
         <Route path="/itineraries" element={<ItinerariesListPage />} />
+        <Route path="/itineraries/:id" element={<ItineraryDetailPage />} />
         <Route path="/parties" element={<PartiesListPage />} />
         <Route path="/parties/:id" element={<PartyDetailPage />} />
         {/* the persons screen read the frozen legacy table; its links keep working */}
