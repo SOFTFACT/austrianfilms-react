@@ -354,7 +354,8 @@ export function ItineraryDetailPage() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <ItineraryAwards
-              entry={it}
+              filmId={it.fk_film}
+              festivalId={it.fk_festival}
               awards={awards.data}
               loading={awards.isLoading}
               loadFailed={!!awards.error}

@@ -48,6 +48,13 @@ function dateValue(iso: string | null | undefined): string {
 
 type Run = (done: string, work: () => Promise<unknown>) => void
 
+/** A festival of the film that a new award can be linked to. */
+export interface AwardFestival {
+  id: string
+  label: string
+  year?: number
+}
+
 function Head({ title, count, children }: { title: string; count?: number; children?: React.ReactNode }) {
   return (
     <div className="mb-2 flex flex-wrap items-center gap-3">
@@ -189,7 +196,9 @@ export function ItineraryScreenings({ entry, edit, failed, run }: { entry: Itine
 }
 
 export function ItineraryAwards({
-  entry,
+  filmId,
+  festivalId,
+  festivals,
   awards,
   loading,
   loadFailed,
@@ -198,12 +207,16 @@ export function ItineraryAwards({
   failed,
   run,
 }: {
-  entry: ItineraryDetail
+  filmId: string
+  /** The festival every award of this list belongs to (itinerary page); undefined on the film page. */
+  festivalId?: string
+  /** Film page: the festivals a new award can be linked to; the list then shows a festival column. */
+  festivals?: AwardFestival[]
   awards: FilmAward[] | undefined
   loading: boolean
   loadFailed: boolean
   /** Year a new award starts with - the festival's year. */
-  defaultYear: number | undefined
+  defaultYear?: number
   edit: boolean
   failed: number
   run: Run
@@ -213,14 +226,18 @@ export function ItineraryAwards({
   const [year, setYear] = useState('')
   const [result, setResult] = useState('won')
   const [web, setWeb] = useState(true)
-  const linked = !!entry.fk_film && !!entry.fk_festival
-  const yearShown = year || (defaultYear ? String(defaultYear) : '')
+  /** Film page: the festival picked for the new award; "" is no festival. */
+  const [picked, setPicked] = useState('')
+  const filmPage = festivals !== undefined
+  const linked = !!filmId && (filmPage || !!festivalId)
+  const pickedYear = festivals?.find((f) => f.id === picked)?.year
+  const yearShown = year || (pickedYear || defaultYear ? String(pickedYear || defaultYear) : '')
 
   const put = (a: FilmAward, done: string, body: AwardBody) => run(done, () => updateAward(a.id, body))
 
   function add() {
-    const body: AwardBody = { name: name.trim(), category: category.trim(), result, webVisible: web, year: Number(yearShown) || 0 }
-    run(`Award "${body.name}" added.`, () => addItineraryAward(entry.fk_film, entry.fk_festival, body))
+    const body: AwardBody = { name: name.trim(), category: category.trim(), result, webVisible: web, year: Number(yearShown) || '' }
+    run(`Award "${body.name}" added.`, () => addItineraryAward(filmId, filmPage ? picked : (festivalId ?? ''), body))
     setName('')
     setCategory('')
   }
@@ -252,13 +269,14 @@ export function ItineraryAwards({
       ) : loadFailed ? (
         <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">Failed to load the awards.</div>
       ) : !awards?.length ? (
-        <p className="text-sm text-muted-foreground">No awards at this festival.</p>
+        <p className="text-sm text-muted-foreground">{filmPage ? 'No awards.' : 'No awards at this festival.'}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse" aria-label="Awards">
             <thead>
               <tr>
                 <th className={th}>Year</th>
+                {filmPage && <th className={th}>Festival</th>}
                 <th className={th}>Award</th>
                 <th className={th}>Category</th>
                 <th className={th}>Result</th>
@@ -278,7 +296,7 @@ export function ItineraryAwards({
                         defaultValue={a.year || ''}
                         onBlur={(e) => {
                           const value = Number(e.target.value) || 0
-                          if (value !== (a.year || 0)) put(a, 'Award year saved.', { year: value })
+                          if (value !== (a.year || 0)) put(a, 'Award year saved.', { year: value || '' })
                         }}
                         className={cn(cell, 'w-20')}
                       />
@@ -286,6 +304,7 @@ export function ItineraryAwards({
                       a.year || ''
                     )}
                   </td>
+                  {filmPage && <td className={td}>{a.festivalDisplay}</td>}
                   <td className={cn(td, 'font-medium text-foreground')}>{field(a, 'name', 'Name', at)}</td>
                   <td className={td}>{field(a, 'category', 'Category', at)}</td>
                   <td className={td}>
@@ -333,7 +352,7 @@ export function ItineraryAwards({
                       <ConfirmRemove
                         label={`award ${at + 1}`}
                         title="Remove this award from the film"
-                        onConfirm={() => run(`Award "${a.name}" removed.`, () => removeItineraryAward(a.id, entry.fk_film))}
+                        onConfirm={() => run(`Award "${a.name}" removed.`, () => removeItineraryAward(a.id, filmId))}
                       />
                     </td>
                   )}
@@ -346,12 +365,25 @@ export function ItineraryAwards({
       {edit &&
         (linked ? (
           <form
-            className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3"
+            className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-dashed border-border bg-muted/40 p-3"
             onSubmit={(e) => {
               e.preventDefault()
               if (name.trim()) add()
             }}
           >
+            {filmPage && (
+              <label className="min-w-48 flex-1 text-xs text-muted-foreground">
+                Festival
+                <select aria-label="Festival of the new award" value={picked} onChange={(e) => setPicked(e.target.value)} className={cell}>
+                  <option value="">— no festival</option>
+                  {festivals.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="w-20 text-xs text-muted-foreground">
               Year
               <input type="number" aria-label="Year of the new award" value={yearShown} onChange={(e) => setYear(e.target.value)} className={cell} />
@@ -378,9 +410,16 @@ export function ItineraryAwards({
               <input type="checkbox" aria-label="New award visible on web" checked={web} onChange={(e) => setWeb(e.target.checked)} className="rounded border-border" />
               Visible on web
             </label>
-            <button type="submit" disabled={!name.trim()} className={addButton}>
+            <button
+              type="submit"
+              disabled={!name.trim()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            >
               <Plus className="h-3.5 w-3.5" /> Add award
             </button>
+            <p className="w-full text-xs text-muted-foreground">
+              New award - it is saved with "Add award" (or Enter), and needs a name.
+            </p>
           </form>
         ) : (
           <p className="mt-3 text-xs text-muted-foreground">An award needs the film and the festival of the entry.</p>

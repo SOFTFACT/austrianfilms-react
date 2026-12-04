@@ -5,6 +5,9 @@
  */
 export interface Itinerary {
   id: string
+  /** Keys of the film and the festival of the entry. */
+  fk_film?: string
+  fk_festival?: string
   film: string
   festivalname: string
   statusExtern: string

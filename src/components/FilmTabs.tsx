@@ -13,6 +13,7 @@ import type { FilmWebState } from '../hooks/useFilmForm'
 import { useFilmCredits, useSetFilmCreditWeb } from '../hooks/useFilmPeople'
 import { Flag } from './Flag'
 import { NewItineraryModal } from './NewItineraryModal'
+import { ItineraryAwards, type AwardFestival } from './ItineraryExtras'
 
 /**
  * The tabs of the film page besides "Film": Web, Material and Festivals - the
@@ -20,15 +21,6 @@ import { NewItineraryModal } from './NewItineraryModal'
  * "Festivals"; its "Legacy" tab is left out on purpose, 01.12.2026).
  * Read-only so far: these tabs show what 4D holds, editing follows per tab.
  */
-
-const AWARD_RESULT: Record<string, string> = {
-  candidate: 'Candidate',
-  short_list: 'Short list',
-  nominee: 'Nominee',
-  won: 'Won',
-  special_mention: 'Special mention',
-  honorable_mention: 'Honorable mention',
-}
 
 function Block({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   return (
@@ -555,6 +547,17 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
   // the entry page steps through the festivals of this film
   useRememberRecordList('itineraries', rows, (i) => i.id, total)
   const [showNew, setShowNew] = useState(false)
+  /** What the last write was made on - an entry, or 'awards'; the message shows next to it. */
+  const [lastRow, setLastRow] = useState('')
+  // the festivals of this film, once each, for a new award
+  const awardFestivals: AwardFestival[] = []
+  for (const it of rows) {
+    const id = it.fk_festival
+    if (id && !awardFestivals.some((f) => f.id === id)) {
+      const year = Number((it.von || '').slice(0, 4)) || undefined
+      awardFestivals.push({ id, label: [it.cityLabel, it.festival || it.festivalname, year].filter(Boolean).join(' · '), year })
+    }
+  }
   /** Rows with a write under way - shown dimmed, never locked (see run). */
   const [busy, setBusy] = useState<string[]>([])
   /** Counts failed writes; part of the key of the text fields, so they show the stored text again. */
@@ -577,6 +580,7 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
    */
   function run(id: string, done: string, work: () => Promise<unknown>) {
     setBusy((b) => [...b, id])
+    setLastRow(id)
     queue.current = queue.current.then(async () => {
       setMessage(null)
       try {
@@ -814,7 +818,7 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
             )}
           </>
         )}
-        {edit && message && (
+        {edit && message && lastRow !== 'awards' && (
           <p className={cn('mt-2 text-sm', message.error ? 'text-destructive' : 'text-muted-foreground')}>{message.text}</p>
         )}
         {showNew && (
@@ -829,42 +833,22 @@ export function FilmFestivalsTab({ film, edit }: { film: Film; edit: boolean }) 
         )}
       </Block>
 
-      <Block title="Awards" count={awards.data?.length}>
-        {awards.isLoading ? (
-          <Loading />
-        ) : awards.error ? (
-          <Failed what="the awards" />
-        ) : !awards.data?.length ? (
-          <p className="text-sm text-muted-foreground">No awards.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse" aria-label="Awards">
-              <thead>
-                <tr>
-                  <th className={th}>Year</th>
-                  <th className={th}>Festival</th>
-                  <th className={th}>Award</th>
-                  <th className={th}>Category</th>
-                  <th className={th}>Result</th>
-                  <th className={th}>Web</th>
-                </tr>
-              </thead>
-              <tbody>
-                {awards.data.map((a) => (
-                  <tr key={a.id} className="border-t border-border">
-                    <td className={cn(td, 'tabular-nums')}>{a.year || ''}</td>
-                    <td className={td}>{a.festivalDisplay}</td>
-                    <td className={cn(td, 'font-medium text-foreground')}>{a.name}</td>
-                    <td className={td}>{a.category}</td>
-                    <td className={td}>{AWARD_RESULT[a.result] ?? a.result}</td>
-                    <td className={td}>{a.webVisible ? '✓' : ''}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Block>
+      {/* the awards of the film, with or without a festival - edited in place like the list of an itinerary entry */}
+      <ItineraryAwards
+        filmId={film.id}
+        festivals={awardFestivals}
+        awards={awards.data}
+        loading={awards.isLoading}
+        loadFailed={!!awards.error}
+        edit={edit}
+        failed={failed}
+        run={(done, work) => run('awards', done, work)}
+      />
+      {edit && message && lastRow === 'awards' && (
+        <p role="status" className={cn('text-sm', message.error ? 'text-destructive' : 'text-muted-foreground')}>
+          {message.text}
+        </p>
+      )}
     </div>
   )
 }

@@ -147,8 +147,11 @@ export interface AwardBody {
   category?: string
   /** candidate | short_list | nominee | won | special_mention | honorable_mention */
   result?: string
-  year?: number
+  /** '' for no year - the API refuses 0. */
+  year?: number | ''
   webVisible?: boolean
+  /** Free text for a festival that is not linked. */
+  festivalName?: string
 }
 
 interface AwardSubject {
@@ -159,8 +162,9 @@ interface AwardSubject {
 }
 
 /**
- * An award of this film at this festival, as "+" in the 4D mask writes it: the
- * award with the festival, then the film as its subject. The API answers with
+ * An award of this film - at a festival (as "+" in the 4D itinerary mask
+ * writes it) or, with festivalId "", without one: the award, then the film as
+ * its subject. The API answers with
  * the existing award when the same one (name, category, year, festival) is
  * already there - the film then joins it. An award that could not get its
  * film is removed again, so nothing is left that no list shows.
@@ -168,7 +172,7 @@ interface AwardSubject {
 export async function addItineraryAward(filmId: string, festivalId: string, body: AwardBody): Promise<void> {
   const award = await apiFetch<{ id: string; alreadyThere?: boolean }>('/awards', {
     method: 'POST',
-    body: JSON.stringify({ ...body, festivalId }),
+    body: JSON.stringify(festivalId ? { ...body, festivalId } : body),
   })
   try {
     await apiFetch(`/awards/${award.id}:subjects`, { method: 'POST', body: JSON.stringify({ subjectType: 'film', filmId }) })
