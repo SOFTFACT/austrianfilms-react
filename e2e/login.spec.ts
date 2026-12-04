@@ -70,3 +70,81 @@ test('a stashed redirect path (mid-session expiry) wins over the dashboard', asy
   // Consumed on read — a later login must not be hijacked by a stale value.
   expect(await page.evaluate(() => sessionStorage.getItem('api4d_redirect_after_login'))).toBeNull()
 })
+
+/**
+ * Second factor. The local backend has no user with a second factor yet, so
+ * the 202 answer of /auth/login is put in front of the real one here: the
+ * real login runs, its token is held back, and /auth/verify-otp hands it out
+ * for the code 123456 only. What is measured is the form, not the backend.
+ */
+test.describe('second factor', () => {
+  let loginRequests = 0
+
+  test.beforeEach(async ({ page }) => {
+    let held = ''
+    loginRequests = 0
+    await page.route('**/api/v1/auth/login', async (route) => {
+      loginRequests += 1
+      const real = await route.fetch()
+      if (real.status() !== 200) return route.fulfill({ response: real })
+      held = await real.text()
+      await route.fulfill({
+        status: 202,
+        contentType: 'application/json',
+        body: JSON.stringify({ mfaRequired: true, mfa_token: 'e2e', channel: 'email', expires_in: 300 }),
+      })
+    })
+    await page.route('**/api/v1/auth/verify-otp', async (route) => {
+      const sent = route.request().postDataJSON() as { mfa_token: string; code: string }
+      if (sent.mfa_token === 'e2e' && sent.code === '123456') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: held })
+      }
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ title: 'Unauthorized', status: 401, detail: 'Invalid code. 4 attempt(s) left.' }),
+      })
+    })
+  })
+
+  test('a 202 from the login asks for the code instead of entering the app', async ({ page }) => {
+    await page.goto('/login')
+    await signIn(page, PASSWORD)
+
+    await expect(page.getByText('We sent a confirmation code')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Confirm code' })).toBeDisabled()
+    await expect(page).toHaveURL(/\/login$/)
+  })
+
+  test('a wrong code shows the server message and empties the boxes', async ({ page }) => {
+    await page.goto('/login')
+    await signIn(page, PASSWORD)
+    await page.locator('input[inputmode="numeric"]').first().click()
+    await page.keyboard.type('999999')
+
+    await expect(page.getByText('Invalid code. 4 attempt(s) left.')).toBeVisible()
+    await expect(page.locator('input[inputmode="numeric"]').first()).toHaveValue('')
+    await expect(page).toHaveURL(/\/login$/)
+  })
+
+  test('the right code enters the app', async ({ page }) => {
+    await page.goto('/login')
+    await signIn(page, PASSWORD)
+    await page.locator('input[inputmode="numeric"]').first().click()
+    await page.keyboard.type('123456')
+
+    await expect(page.getByRole('heading', { name: 'Welcome to Austrian Films' })).toBeVisible()
+  })
+
+  test('"Back to sign-in" returns to the password form', async ({ page }) => {
+    await page.goto('/login')
+    await signIn(page, PASSWORD)
+    await page.getByRole('button', { name: 'Back to sign-in' }).click()
+
+    await expect(page.getByLabel('Password')).toBeVisible()
+    // Going back must not send the sign-in again (it did, before the two
+    // forms had keys).
+    await page.waitForTimeout(500)
+    expect(loginRequests).toBe(1)
+  })
+})

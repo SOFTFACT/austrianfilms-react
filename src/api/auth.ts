@@ -9,15 +9,38 @@ export interface LoginPayload {
   password: string
 }
 
-// skipAuth: login is pre-session, so a 401 is a normal "wrong credentials"
-// answer and not an expired session. Without it the shared client treats the
-// 401 as a dead session, attempts a silent refresh and then force-logs-out —
-// which hard-redirects to /login and wipes the error message before the user
-// ever sees why the sign-in failed.
-export function login(payload: LoginPayload): Promise<LoginSuccess> {
-  return apiFetch<LoginSuccess>('/auth/login', {
+// Second factor: when the user has one, /auth/login answers 202 with these
+// fields and no token; the code then goes to /auth/verify-otp with mfa_token.
+export interface MfaChallenge {
+  mfaRequired: true
+  mfa_token: string
+  channel?: string
+  expires_in?: number
+}
+
+export type LoginResult = LoginSuccess | MfaChallenge
+
+export function isMfaChallenge(r: LoginResult): r is MfaChallenge {
+  return 'mfaRequired' in r && r.mfaRequired === true
+}
+
+// skipAuth: login and verify-otp are pre-session, so a 401 is a normal "wrong
+// credentials / wrong code" answer and not an expired session. Without it the
+// shared client treats the 401 as a dead session, attempts a silent refresh
+// and then force-logs-out — which hard-redirects to /login and wipes the
+// error message before the user ever sees why the sign-in failed.
+export function login(payload: LoginPayload): Promise<LoginResult> {
+  return apiFetch<LoginResult>('/auth/login', {
     method: 'POST',
     body: JSON.stringify(payload),
+    skipAuth: true,
+  })
+}
+
+export function verifyOtp(mfaToken: string, code: string): Promise<LoginSuccess> {
+  return apiFetch<LoginSuccess>('/auth/verify-otp', {
+    method: 'POST',
+    body: JSON.stringify({ mfa_token: mfaToken, code }),
     skipAuth: true,
   })
 }
