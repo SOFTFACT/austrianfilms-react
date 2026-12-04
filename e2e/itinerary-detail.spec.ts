@@ -4,7 +4,9 @@ import { test, expect, type Page } from '@playwright/test'
  * Detail page of one itinerary entry (/itineraries/:id), after the detail
  * page of the 4D mask FM_itinerary.
  *
- * Read-only: edit mode is opened and left again, nothing is changed.
+ * Read-only: edit mode is opened and left again, nothing is changed. Writing
+ * (the fields of the entry and the history lines) was measured with one-off
+ * probes on a local test entry.
  */
 
 interface Entry {
@@ -55,8 +57,20 @@ test('the fields of the entry become controls in edit mode and plain text again 
   for (const label of ['Section', 'Screening Fee', 'Screening Fee Value', 'Screening Material', 'Checked Awards']) {
     await expect(page.getByLabel(label, { exact: true })).toBeVisible()
   }
+  // the history: a button for a new line, and every line with its cells and its remove button
+  await expect(page.getByRole('button', { name: 'Add line' })).toBeVisible()
+  for (const cell of ['Status Info', 'Date', 'Note intern', 'Note extern', 'Done', 'To Do', 'Reminder']) {
+    await expect(page.getByLabel(`${cell} of line 1`)).toBeVisible()
+  }
+  await expect(page.getByRole('button', { name: /^Remove line \d+$/ })).toHaveCount(entry.history.length)
+  // the first click on the bin only asks; "Keep" leaves the line
+  await page.getByRole('button', { name: 'Remove line 1' }).click()
+  await page.getByRole('button', { name: 'Keep' }).click()
+  await expect(page.getByRole('table', { name: 'History' }).locator('tbody tr')).toHaveCount(entry.history.length)
   await page.getByRole('button', { name: 'Done editing' }).click()
   await expect(page.getByLabel('External Status')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add line' })).toHaveCount(0)
+  await expect(page.getByLabel('Status Info of line 1')).toHaveCount(0)
 })
 
 test('an expanded row of the list opens its entry page', async ({ page }) => {

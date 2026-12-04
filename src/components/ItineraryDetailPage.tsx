@@ -13,12 +13,13 @@ import { ITINERARY_STATUSES, itineraryStatusClasses, type ItineraryDetail } from
 import { Flag } from './Flag'
 import { BackLink } from './BackLink'
 import { RecordNav } from './RecordNav'
+import { ItineraryHistory } from './ItineraryHistory'
 
 /**
  * Detail page of one itinerary entry, after the detail page of the 4D mask
- * FM_itinerary: film, festival, the entry's own fields, awards, history and
- * screenings. The entry's own fields can be changed; film, festival, awards,
- * history and screenings are shown as 4D holds them.
+ * FM_itinerary: film, festival, the entry's own fields, history, awards and
+ * screenings. The entry's own fields and the history can be changed; film,
+ * festival, awards and screenings are shown as 4D holds them.
  */
 
 const AWARD_RESULT: Record<string, string> = {
@@ -87,13 +88,13 @@ export function ItineraryDetailPage() {
    * entry is read again. Writes queue up instead of locking the controls, so a
    * click made while a text field is still saving is not swallowed.
    */
-  function save(done: string, body: ItineraryPatch) {
+  function run(done: string, work: () => Promise<unknown>) {
     if (!it) return
     const entry = it
     setBusy((n) => n + 1)
     queue.current = queue.current.then(async () => {
       try {
-        await patchItinerary(entry.id, body)
+        await work()
         setMessage({ text: done, error: false })
       } catch (err) {
         const e = err as { problem?: { detail?: string; title?: string } }
@@ -107,6 +108,7 @@ export function ItineraryDetailPage() {
       }
     })
   }
+  const save = (done: string, body: ItineraryPatch) => run(done, () => patchItinerary(it!.id, body))
 
   /** A text field of the entry: plain text when viewing, saved when left while editing. */
   function text(field: 'sektion' | 'screeningFee' | 'screeningMaterial', label: string, entry: ItineraryDetail) {
@@ -357,50 +359,7 @@ export function ItineraryDetailPage() {
             </Block>
           </div>
 
-          <Block title="History" count={it.history.length}>
-            {it.history.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No history lines.</p>
-            ) : (
-              <div className="table-scroll overflow-x-auto">
-                <table className="w-full min-w-[1100px] border-collapse" aria-label="History">
-                  <thead>
-                    <tr>
-                      <th className={th}>Status</th>
-                      <th className={th}>Status Info</th>
-                      <th className={cn(th, 'text-right')}>Date</th>
-                      <th className={th}>Note intern</th>
-                      <th className={th}>Note extern</th>
-                      <th className={cn(th, 'text-center')}>Done</th>
-                      <th className={th}>To Do</th>
-                      <th className={cn(th, 'text-right')}>Reminder</th>
-                      <th className={th}>Init.</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {it.history.map((h) => (
-                      <tr key={h.id} className="border-t border-border">
-                        <td className={td}>
-                          {h.statusExtern && (
-                            <span className={cn('whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium', itineraryStatusClasses(h.statusExtern))}>
-                              {h.statusExtern}
-                            </span>
-                          )}
-                        </td>
-                        <td className={td}>{h.statusInfo}</td>
-                        <td className={cn(td, 'whitespace-nowrap text-right text-xs')}>{formatDate(h.date)}</td>
-                        <td className={cn(td, 'max-w-[260px] whitespace-pre-wrap text-xs')}>{h.noteIntern}</td>
-                        <td className={cn(td, 'max-w-[260px] whitespace-pre-wrap text-xs')}>{h.noteExtern}</td>
-                        <td className={cn(td, 'text-center')}>{h.todoDone ? '✓' : ''}</td>
-                        <td className={cn(td, 'max-w-[220px] whitespace-pre-wrap text-xs')}>{h.todo}</td>
-                        <td className={cn(td, 'whitespace-nowrap text-right text-xs')}>{formatDate(h.reminder)}</td>
-                        <td className={cn(td, 'whitespace-nowrap text-xs')}>{h.user}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Block>
+          <ItineraryHistory entry={it} edit={edit} failed={failed} run={run} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Block title="Awards" count={awards.data?.length}>

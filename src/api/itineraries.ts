@@ -90,3 +90,30 @@ export function getItinerary(id: string): Promise<ItineraryDetail> {
 export function getItineraryAwards(filmId: string, festivalId: string): Promise<FilmAward[]> {
   return apiFetch<{ data: FilmAward[] }>(`/awards?filmId=${filmId}&festivalId=${festivalId}&limit=200`).then((r) => r.data)
 }
+
+/** The cells of one history line (WorkLog) that can be written; dates are "YYYY-MM-DD", "" clears. */
+export interface HistoryLinePatch {
+  statusExtern?: string
+  statusInfo?: string
+  date?: string
+  noteIntern?: string
+  noteExtern?: string
+  todoDone?: boolean
+  todo?: string
+  reminder?: string
+}
+
+/** A new line on top of the history; empty like "+" in the 4D mask unless fields are given. */
+export function addHistoryLine(id: string, body: HistoryLinePatch = {}): Promise<{ lineId: string }> {
+  return apiFetch(`/itineraries/${id}:history`, { method: 'POST', body: JSON.stringify(body) })
+}
+
+/** The status of the newest line becomes the status of the entry; the "Legacy" line keeps its status (409). */
+export function patchHistoryLine(id: string, lineId: string, body: HistoryLinePatch): Promise<unknown> {
+  return apiFetch(`/itineraries/${id}:history`, { method: 'PATCH', body: JSON.stringify({ lineId, ...body }) })
+}
+
+/** Removes the line with its ToDo; the entry takes the status of the newest line left that has one. */
+export function deleteHistoryLine(id: string, lineId: string): Promise<unknown> {
+  return apiFetch(`/itineraries/${id}:history`, { method: 'DELETE', body: JSON.stringify({ lineId }) })
+}
